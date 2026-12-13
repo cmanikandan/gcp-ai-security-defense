@@ -83,8 +83,9 @@ resource "google_org_policy_policy" "block_raw_gemini_api" {
   }
 }
 
-# 7. Layer 2: Allowlist ONLY the exact Vertex AI models your teams approved.
-#    Even if a credential leaks, attackers cannot call unapproved frontier models.
+# 7. Layer 2: Allowlist ONLY the exact Gemini models your teams approved.
+#    Even if a credential leaks, attackers cannot invoke unapproved frontier
+#    models (such as gemini-4-carbon or gemini-4-neon) for distillation/resale.
 resource "google_org_policy_policy" "vertex_allowed_models" {
   name   = "folders/${var.ai_folder_id}/policies/vertexai.allowedModels"
   parent = "folders/${var.ai_folder_id}"
@@ -93,8 +94,8 @@ resource "google_org_policy_policy" "vertex_allowed_models" {
     rules {
       values {
         allowed_values = [
-          "publishers/google/models/gemini-2.5-flash:predict",
-          "publishers/google/models/gemini-2.5-flash-lite:predict",
+          "publishers/google/models/gemini-4-hydrogen:predict",
+          "publishers/google/models/gemini-3.8-flash:predict",
         ]
       }
     }

@@ -4,10 +4,11 @@
 
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB.svg)](https://www.python.org/)
-[![Terraform](https://img.shields.io/badge/Terraform-Google_Provider_6.x-7B42BC.svg)](https://registry.terraform.io/providers/hashicorp/google/latest/docs)
-[![Local Test](https://img.shields.io/badge/Local_Simulator-%240_No_GCP_Needed-34A853.svg)](#quick-start-60-second-0-local-simulation)
+[![Terraform](https://img.shields.io/badge/Terraform-Google_Provider_8.x-7B42BC.svg)](https://registry.terraform.io/providers/hashicorp/google/latest/docs)
+[![Gemini 4](https://img.shields.io/badge/Gemini_4-Interactions_API_v1-4285F4.svg)](https://docs.cloud.google.com/gemini/platform/models/start/get-started-with-gemini-4)
+[![Local Test](https://img.shields.io/badge/Local_Simulator-%240_No_GCP_Needed-34A853.svg)](#quick-start-0-local-simulator-20-case-security-evals--unit-tests)
 
-A practical, plain-English **Shift-Left + Shift-Right** defense blueprint for protecting enterprise AI and LLM workloads on Google Cloud against **LLMjacking**, **model distillation**, **indirect prompt injection**, **agentic tool hijacking**, **PII leakage**, and **Denial of Wallet** billing spikes.
+A practical, plain-English **Shift-Left + Shift-Right** defense blueprint for protecting enterprise AI and LLM workloads on Google Cloud (**Vertex AI / Gemini Enterprise Agent Platform**, **Gemini 4**) against **LLMjacking**, **model distillation**, **indirect prompt injection**, **agentic tool hijacking**, **PII leakage**, and **Denial of Wallet** billing spikes.
 
 ![5-Layer Defense-in-Depth Architecture for Enterprise AI on Google Cloud](diagrams/02_five_layer_gcp_ai_defense.png)
 
@@ -20,7 +21,7 @@ Security does not have to be an all-or-nothing rewrite. Every control in this re
 | Priority / Goal | Independent Module to Adopt First | Files in This Repo | Extra GCP Cost |
 | :--- | :--- | :--- | :--- |
 | **Stop LLMjacking & leaked keys today** | **Layer 1:** Ban static SA/API keys, strip default SA `Editor`, switch to Workload Identity Federation | `terraform/01_org_policies.tf`, `terraform/02_workload_identity_and_vpcsc.tf` | **$0** |
-| **Block unapproved frontier model bills** | **Layer 2:** Allowlist only approved models (`vertexai.allowedModels`) + lower dev quotas | `terraform/01_org_policies.tf` | **$0** |
+| **Block unapproved frontier model bills** | **Layer 2:** Allowlist only approved models (`gemini-4-hydrogen`, `gemini-3.8-flash`) via `vertexai.allowedModels` | `terraform/01_org_policies.tf` | **$0** |
 | **Eliminate incident blind spots** | **Layer 5:** Enable Vertex AI Data Access Audit Logs + Dev/Sandbox Billing Circuit Breaker | `terraform/03_model_armor_and_monitoring.tf`, `app/billing_circuit_breaker.py` | Free tier + usage |
 | **Catch agent flaws & secrets before merge** | **Shift-Left:** Run Google Cloud CodeMender (`cm find --diff`, `cm verify`, `cm fix`) in PRs via keyless WIF | `.github/workflows/codemender-pr-guard.yml` | Token-based (Preview) |
 | **Stop off-network token replay** | **Layer 3:** Wrap `aiplatform.googleapis.com` in a VPC Service Controls perimeter (dry-run first!) | `terraform/02_workload_identity_and_vpcsc.tf` | **$0** |
@@ -40,15 +41,17 @@ Security does not have to be an all-or-nothing rewrite. Every control in this re
 .
 ├── BLOG_POST.md                                  # Complete plain-English how-to guide
 ├── .github/workflows/
+│   ├── ci-tests.yml                              # Automated CI: simulator, 20-case evals, pytest & terraform validate
 │   └── codemender-pr-guard.yml                   # Shift-Left: CodeMender PR diff scan, verify & autofix via keyless WIF
 ├── terraform/
-│   ├── versions.tf                               # Terraform & hashicorp/google >= 6.13.0 provider constraints
+│   ├── versions.tf                               # Terraform >= 1.10.0 & hashicorp/google ~> 8.12.0
+│   ├── variables.tf                              # Shared Terraform input variables
 │   ├── terraform.tfvars.example                  # Sample variables file (never commit real secrets!)
-│   ├── 01_org_policies.tf                        # Layer 1 & 2: Ban static keys, block raw AI Studio API, allowlist models
+│   ├── 01_org_policies.tf                        # Layer 1 & 2: Ban static keys, block raw AI Studio API, allowlist Gemini 4
 │   ├── 02_workload_identity_and_vpcsc.tf         # Layer 1 & 3: Dedicated least-privilege SA, GitHub WIF, VPC-SC (dry-run)
 │   └── 03_model_armor_and_monitoring.tf          # Layer 4 & 5: Model Armor template + Floor Settings, Audit Logs, Budget Pub/Sub
 ├── app/
-│   ├── secure_gemini_client.py                   # Keyless Vertex AI (google-genai) + Model Armor input/output screening
+│   ├── secure_gemini_client.py                   # Keyless Gemini 4 (google-genai >= 3.8.0 Interactions API, store=False) + Model Armor
 │   └── billing_circuit_breaker.py                # Cloud Run function: auto-disables sandbox Vertex AI API at 100% budget cap
 ├── scripts/
 │   ├── simulate_ai_attacks.py                    # Free ($0) 60-second local simulator replaying 7 real AI attacks

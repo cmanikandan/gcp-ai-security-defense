@@ -1,13 +1,16 @@
 """
-Keyless, Model-Armor-protected Gemini client on Google Cloud Vertex AI.
+Keyless, Model-Armor-protected Gemini 4 client on Google Cloud
+(Vertex AI / Gemini Enterprise Agent Platform).
 
 Notice what is MISSING from this file:
   - ZERO API keys
   - ZERO Service Account JSON key files
   - ZERO hardcoded secrets
 
-Authentication happens automatically via Application Default Credentials (ADC),
-which uses the attached Cloud Run / GKE Workload Identity short-lived token.
+Uses google-genai >= 3.8.0 with the stable v1 Interactions API,
+Gemini 4 Hydrogen (gemini-4-hydrogen), keyless Application Default Credentials
+(Workload Identity), and store=False to opt out of server-side retention for
+sensitive enterprise prompts.
 """
 
 import os
@@ -16,31 +19,32 @@ from google.api_core.client_options import ClientOptions
 from google.cloud import modelarmor_v1
 
 PROJECT_ID = os.environ["GOOGLE_CLOUD_PROJECT"]
-LOCATION = os.environ.get("GOOGLE_CLOUD_LOCATION", "us-central1")
-MODEL_ID = os.environ.get("APPROVED_MODEL_ID", "gemini-2.5-flash")
+GEMINI_LOCATION = os.environ.get("GEMINI_LOCATION", "global")  # "global", "us", or "eu"
+ARMOR_LOCATION = os.environ.get("MODEL_ARMOR_LOCATION", "us-central1")
+MODEL_ID = os.environ.get("APPROVED_MODEL_ID", "gemini-4-hydrogen")
 TEMPLATE_ID = os.environ.get("MODEL_ARMOR_TEMPLATE_ID", "enterprise-ai-guardrail")
 
-# 1. Keyless Vertex AI client (uses Workload Identity / ADC automatically)
+# 1. Keyless Gemini Enterprise Agent Platform client (uses Workload Identity / ADC)
 genai_client = genai.Client(
-    vertexai=True,
+    enterprise=True,
     project=PROJECT_ID,
-    location=LOCATION,
+    location=GEMINI_LOCATION,
 )
 
 # 2. Regional Model Armor client
 armor_client = modelarmor_v1.ModelArmorClient(
     client_options=ClientOptions(
-        api_endpoint=f"modelarmor.{LOCATION}.rep.googleapis.com"
+        api_endpoint=f"modelarmor.{ARMOR_LOCATION}.rep.googleapis.com"
     )
 )
 
 TEMPLATE_NAME = (
-    f"projects/{PROJECT_ID}/locations/{LOCATION}/templates/{TEMPLATE_ID}"
+    f"projects/{PROJECT_ID}/locations/{ARMOR_LOCATION}/templates/{TEMPLATE_ID}"
 )
 
 
 def is_safe_prompt(user_prompt: str) -> tuple[bool, str]:
-    """Screen untrusted user input BEFORE it ever reaches the LLM."""
+    """Screen untrusted user input BEFORE it ever reaches Gemini 4."""
     req = modelarmor_v1.SanitizeUserPromptRequest(
         name=TEMPLATE_NAME,
         user_prompt_data=modelarmor_v1.DataItem(text=user_prompt),
@@ -73,21 +77,23 @@ def is_safe_response(model_text: str) -> tuple[bool, str]:
 
 
 def ask_enterprise_assistant(user_prompt: str) -> str:
-    """End-to-end hardened inference: Input Guard -> Vertex AI -> Output Guard."""
+    """End-to-end hardened inference: Input Guard -> Gemini 4 -> Output Guard."""
     ok, reason = is_safe_prompt(user_prompt)
     if not ok:
         return f"Request denied. ({reason})"
 
-    response = genai_client.models.generate_content(
+    # Use the v1 Interactions API with store=False for sensitive enterprise data
+    interaction = genai_client.interactions.create(
         model=MODEL_ID,
-        contents=user_prompt,
+        input=user_prompt,
+        store=False,
     )
 
-    ok_out, safe_text = is_safe_response(response.text or "")
+    ok_out, safe_text = is_safe_response(interaction.output_text or "")
     if not ok_out:
         return safe_text
     return safe_text
 
 
 if __name__ == "__main__":
-    print(ask_enterprise_assistant("Summarize our Q3 onboarding checklist."))
+    print(ask_enterprise_assistant("Summarize our Q4 onboarding checklist."))

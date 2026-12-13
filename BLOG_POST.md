@@ -348,17 +348,18 @@ resource "google_iam_workload_identity_pool_provider" "github_provider" {
 
 ## Step 3 (Layer 2): Allowlist only the models you actually use
 
-One of the biggest shocks in real-world LLMjacking cases is finding massive charges for **expensive frontier models your team never approved or deployed**.
+One of the biggest shocks in real-world LLMjacking cases is finding massive charges for **expensive frontier models your team never approved or deployed**—for example, attackers invoking **Gemini 4 Carbon** (`gemini-4-carbon`) or **Gemini 4 Neon** (`gemini-4-neon`) when your team only runs everyday workloads on **Gemini 4 Hydrogen** (`gemini-4-hydrogen`) or **Gemini 3.8 Flash** (`gemini-3.8-flash`).
 
-By default, any identity holding `roles/aiplatform.user` can call *every* enabled model in Model Garden. Attackers exploit this right away—pivoting to the highest-value reasoning or multimodal models for reselling and model distillation.
+By default, any identity holding `roles/aiplatform.user` can call *every* enabled model in Model Garden. Attackers exploit this right away—pivoting to the highest-value frontier reasoning models for reselling and model distillation.
 
 Google Cloud gives you a clean, surgical guardrail: **`constraints/vertexai.allowedModels`**. Think of it like a **valet key** for your car—it drives safely within approved limits and refuses to unlock the trunk or switch into track mode.
 
-### Terraform: Strict Vertex AI Model Allowlist
+### Terraform: Strict Vertex AI / Gemini 4 Model Allowlist
 
 ```hcl
-# Allow ONLY the exact Vertex AI models approved for this folder.
-# Calls to any other model immediately fail with 403 ORG_POLICY_VIOLATION.
+# Allow ONLY the exact Gemini models approved for this folder.
+# Calls to any other model (such as gemini-4-carbon or gemini-4-neon) fail
+# immediately with 403 ORG_POLICY_VIOLATION.
 resource "google_org_policy_policy" "vertex_allowed_models" {
   name   = "folders/${var.ai_folder_id}/policies/vertexai.allowedModels"
   parent = "folders/${var.ai_folder_id}"
@@ -367,8 +368,8 @@ resource "google_org_policy_policy" "vertex_allowed_models" {
     rules {
       values {
         allowed_values = [
-          "publishers/google/models/gemini-2.5-flash:predict",
-          "publishers/google/models/gemini-2.5-flash-lite:predict",
+          "publishers/google/models/gemini-4-hydrogen:predict",
+          "publishers/google/models/gemini-3.8-flash:predict",
         ]
       }
     }
@@ -557,9 +558,9 @@ resource "google_model_armor_floorsetting" "project_floor" {
 }
 ```
 
-### Python: Keyless `google-genai` Client + Model Armor Screening
+### Python: Keyless Gemini 4 Client (`google-genai >= 3.8.0`) + Model Armor Screening
 
-Notice what is **missing** from this Python client: there are **zero API keys** and **zero JSON credential files**. Authentication uses Application Default Credentials (Workload Identity), and every prompt and response passes through Model Armor:
+Notice what is **missing** from this Python client: there are **zero API keys** and **zero JSON credential files**. It authenticates keyless via Workload Identity (`enterprise=True`), calls **Gemini 4 Hydrogen** through the stable `v1` **Interactions API**, passes `store=False` so sensitive enterprise prompts are not retained server-side, and screens both input and output through Model Armor:
 
 ```python
 # app/secure_gemini_client.py
@@ -569,24 +570,25 @@ from google.api_core.client_options import ClientOptions
 from google.cloud import modelarmor_v1
 
 PROJECT_ID = os.environ["GOOGLE_CLOUD_PROJECT"]
-LOCATION = os.environ.get("GOOGLE_CLOUD_LOCATION", "us-central1")
-MODEL_ID = os.environ.get("APPROVED_MODEL_ID", "gemini-2.5-flash")
+GEMINI_LOCATION = os.environ.get("GEMINI_LOCATION", "global")  # "global", "us", or "eu"
+ARMOR_LOCATION = os.environ.get("MODEL_ARMOR_LOCATION", "us-central1")
+MODEL_ID = os.environ.get("APPROVED_MODEL_ID", "gemini-4-hydrogen")
 TEMPLATE_ID = os.environ.get("MODEL_ARMOR_TEMPLATE_ID", "enterprise-ai-guardrail")
 
-# 1. Keyless Vertex AI client (uses Workload Identity / ADC automatically)
-genai_client = genai.Client(vertexai=True, project=PROJECT_ID, location=LOCATION)
+# 1. Keyless Gemini Enterprise Agent Platform client (uses Workload Identity / ADC)
+genai_client = genai.Client(enterprise=True, project=PROJECT_ID, location=GEMINI_LOCATION)
 
 # 2. Regional Model Armor client
 armor_client = modelarmor_v1.ModelArmorClient(
     client_options=ClientOptions(
-        api_endpoint=f"modelarmor.{LOCATION}.rep.googleapis.com"
+        api_endpoint=f"modelarmor.{ARMOR_LOCATION}.rep.googleapis.com"
     )
 )
-TEMPLATE_NAME = f"projects/{PROJECT_ID}/locations/{LOCATION}/templates/{TEMPLATE_ID}"
+TEMPLATE_NAME = f"projects/{PROJECT_ID}/locations/{ARMOR_LOCATION}/templates/{TEMPLATE_ID}"
 
 
 def is_safe_prompt(user_prompt: str) -> tuple[bool, str]:
-    """Screen untrusted user input BEFORE it ever reaches the LLM."""
+    """Screen untrusted user input BEFORE it ever reaches Gemini 4."""
     req = modelarmor_v1.SanitizeUserPromptRequest(
         name=TEMPLATE_NAME,
         user_prompt_data=modelarmor_v1.DataItem(text=user_prompt),
@@ -614,9 +616,14 @@ def ask_enterprise_assistant(user_prompt: str) -> str:
     if not ok:
         return f"Request denied. ({reason})"
 
-    response = genai_client.models.generate_content(model=MODEL_ID, contents=user_prompt)
+    # Use the v1 Interactions API with store=False for sensitive enterprise prompts
+    interaction = genai_client.interactions.create(
+        model=MODEL_ID,
+        input=user_prompt,
+        store=False,
+    )
 
-    ok_out, safe_text = is_safe_response(response.text or "")
+    ok_out, safe_text = is_safe_response(interaction.output_text or "")
     return safe_text
 ```
 
@@ -730,12 +737,12 @@ def handle_billing_alert(cloud_event):
 
 ### Cloud Logging query: Hunt for "low-and-slow" probing in 10 seconds
 
-Paste this filter into **Logs Explorer** to inspect every principal, source IP, and Vertex AI model invoked over the last 30 days:
+Paste this filter into **Logs Explorer** to inspect every principal, source IP, and Gemini 4 / Vertex AI model invoked over the last 30 days (covering both the `v1` Interactions API and `GenerateContent`):
 
 ```text
 logName="projects/YOUR_PROJECT_ID/logs/cloudaudit.googleapis.com%2Fdata_access"
 protoPayload.serviceName="aiplatform.googleapis.com"
-protoPayload.methodName=~"(GenerateContent|StreamGenerateContent|Predict)"
+protoPayload.methodName=~"(CreateInteraction|GenerateContent|StreamGenerateContent|Predict)"
 ```
 
 ---
@@ -911,6 +918,7 @@ Stopping modern AI attacks does not require an all-or-nothing security overhaul.
 ### Helpful links and official Google Cloud documentation
 
 * **Companion personal reference repository (code, 20-case evals, diagrams & uninstall script):** [cmanikandan/gcp-ai-security-defense](https://github.com/cmanikandan/gcp-ai-security-defense)
+* [Get started with Gemini 4 on Google Cloud (`gemini-4-hydrogen`, `gemini-4-neon`, `gemini-4-carbon`)](https://docs.cloud.google.com/gemini/platform/models/start/get-started-with-gemini-4)
 * [CodeMender overview & CI/CD integration guide](https://docs.cloud.google.com/gemini-enterprise-agent-platform/agents/codemender/integrate-with-cicd)
 * [Vulnerability management with AI (CodeMender & Wiz)](https://docs.cloud.google.com/docs/security/vuln-management-ai)
 * [Restrict IAM service account usage with Organization Policies](https://docs.cloud.google.com/organization-policy/restrict-service-accounts)

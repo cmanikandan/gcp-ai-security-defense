@@ -589,7 +589,7 @@ def build_diagram_2():
     d.card(704, 356, 194, 70, "Sensitive Data Prot.", "Cloud DLP PII redaction", icon="dlp", spec="SSN, cards, secrets", status="blue")
 
     # Inside VPC-SC: Layer 2 Vertex AI + Private RAG Data
-    d.card(938, 246, 224, 86, "Vertex AI (Gemini)", "Approved models + token caps", icon="vertex_ai", spec="gemini-2.5-flash only", status="healthy")
+    d.card(938, 246, 224, 86, "Vertex AI (Gemini 4)", "Approved models + token caps", icon="vertex_ai", spec="gemini-4-hydrogen only", status="healthy")
     d.card(938, 348, 224, 84, "BigQuery & Cloud Storage", "Private RAG & Grounding", icon="bigquery", spec="Inside VPC-SC perimeter", status="normal")
 
     # Bottom Layer 5: Detection, SecOps & Billing Circuit Breaker
@@ -691,7 +691,7 @@ def build_diagram_3():
     # VPC-SC Inner Box
     d.zone(556, 326, 600, 218, "VPC Service Controls Perimeter (aiplatform.googleapis.com)", "", kind="project", icon="vpc_sc", dashed=True, border_width=2)
     d.card(576, 368, 240, 82, "Access Context Manager", "Checks VPC / Corp IP + Device", icon="vpc_sc", spec="Enforced on every API call", status="blue")
-    d.card(866, 368, 270, 82, "Vertex AI (Approved Models)", "Only gemini-2.5-flash allowed", icon="vertex_ai", spec="HTTP 200 OK (Authorized)", status="healthy")
+    d.card(866, 368, 270, 82, "Vertex AI (Approved Models)", "Only gemini-4-hydrogen allowed", icon="vertex_ai", spec="HTTP 200 OK (Authorized)", status="healthy")
     d.card(576, 474, 560, 56, "Off-Perimeter Replay Blocked Automatically", "Stolen token from outside corporate VPC fails before reaching the model", icon="net_sec", spec="HTTP 403 PERMISSION_DENIED (VPC_SERVICE_CONTROLS)", status="error")
 
     d.path([(250, 424), (296, 424)], color="#34A853")
@@ -748,7 +748,7 @@ def build_diagram_4():
 
     # Right side: Vertex AI, Enterprise Data, Logging
     d.card(750, 146, 202, 96, "Blocked Audit Event", "Logged immediately — model never called ($0 tokens)", icon="logging", spec="MATCH_FOUND -> SCC Alert", status="error")
-    d.card(750, 272, 202, 96, "Vertex AI (Gemini)", "Sees ONLY sanitized prompts", icon="vertex_ai", spec="gemini-2.5-flash", status="healthy")
+    d.card(750, 272, 202, 96, "Vertex AI (Gemini 4)", "Sees ONLY sanitized prompts", icon="vertex_ai", spec="gemini-4-hydrogen", status="healthy")
     d.card(750, 396, 202, 96, "Enterprise Tools & RAG", "BigQuery / GCS / MCP Servers", icon="bigquery", spec="Least-privilege read-only", status="normal")
 
     # Far right: Safe output
