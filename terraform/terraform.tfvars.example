@@ -1,0 +1,12 @@
+# Copy this file to terraform.tfvars and replace with your own IDs.
+# Never commit real terraform.tfvars files containing sensitive identifiers.
+
+organization_id    = "123456789012"
+ai_folder_id       = "987654321098"
+project_id         = "my-ai-sandbox-project"
+project_number     = "111222333444"
+region             = "us-central1"
+access_policy_id   = "555666777888"
+billing_account_id = "012345-6789AB-CDEF01"
+github_repo        = "your-org/your-ai-app"
+corp_egress_cidrs  = ["203.0.113.0/24"]

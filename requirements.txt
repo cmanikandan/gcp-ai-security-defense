@@ -1,0 +1,4 @@
+google-genai>=1.0.0
+google-cloud-modelarmor>=0.3.0
+google-cloud-service-usage>=1.10.0
+functions-framework>=3.8.0

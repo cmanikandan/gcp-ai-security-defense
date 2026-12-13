@@ -1,0 +1,35 @@
+name: Security Evals, Unit Tests & Terraform Validate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test-and-validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install pytest
+        run: pip install pytest
+
+      - name: Run 60-second Local Attack Simulator ($0)
+        run: python3 scripts/simulate_ai_attacks.py
+
+      - name: Run 20-case AI Security Red-Team Eval Scorecard ($0)
+        run: python3 tests/eval_security_suite.py
+
+      - name: Run Automated Unit Tests
+        run: pytest -v
+
+      - name: Validate Terraform Configuration
+        uses: hashicorp/setup-terraform@v3
+      - run: |
+          terraform -chdir=terraform init -backend=false
+          terraform -chdir=terraform validate

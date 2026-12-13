@@ -1,0 +1,57 @@
+# .github/workflows/codemender-pr-guard.yml
+# Shift-Left AI Security: Scans every Pull Request with Google Cloud CodeMender,
+# verifies exploitability in a sandbox, and opens a tested autofix PR for human review.
+# Authenticates to Google Cloud via keyless Workload Identity Federation (zero JSON keys!).
+
+name: CodeMender Shift-Left PR Guard
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: write
+  pull-requests: write
+  id-token: write        # Required for keyless Google Cloud Workload Identity Federation
+  security-events: write # Required for SARIF upload to GitHub Code Scanning
+
+jobs:
+  codemender-scan-and-fix:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Pull Request
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # Keyless auth via Layer 1 Workload Identity Federation (no SA JSON key in Secrets!)
+      - name: Authenticate to Google Cloud (Keyless WIF)
+        id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WIF_PROVIDER }}
+          service_account: ${{ secrets.GCP_CODEMENDER_SA }}
+
+      # Scan ONLY the changed code in this PR with CodeMender's native diff mode
+      - name: Run CodeMender Diff Scan (cm find --diff)
+        id: cm_scan
+        run: |
+          cm health
+          cm find . --diff --format sarif --output codemender-results.sarif
+
+      - name: Upload SARIF Findings to GitHub Code Scanning
+        if: always()
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: codemender-results.sarif
+
+      # Verify exploitability in an isolated sandbox and propose a tested fix PR
+      # Human developers STILL review and approve every patch before merge.
+      - name: Verify & Propose Tested Patch (cm verify + cm fix)
+        if: failure()
+        run: |
+          for FINDING_ID in $(cm report --severity HIGH,CRITICAL --format id); do
+            cm verify "$FINDING_ID"
+            cm fix "$FINDING_ID" -y
+          done
+          cm vcs diff
