@@ -1,7 +1,8 @@
 # -----------------------------------------------------------------------------
 # Layer 4 (Model Armor + SDP) & Layer 5 (Audit Logs + Monitoring + Billing Cap)
-# Screens every prompt/response for prompt injection & PII, enables Vertex AI
-# Data Access audit logs, and wires up a billing budget Pub/Sub circuit breaker.
+# Screens every prompt/response for prompt injection & PII, enables Data Access
+# audit logs on BOTH Vertex AI and Gemini Developer API, adds a per-credential
+# Monitoring alert policy, and wires up a Billing Budget Pub/Sub circuit breaker.
 # -----------------------------------------------------------------------------
 
 # 1. Layer 4: Model Armor Template (Prompt Injection, Jailbreak, URLs, PII)
@@ -82,12 +83,17 @@ resource "google_model_armor_floorsetting" "project_floor" {
   }
 }
 
-# 3. Layer 5: Enable Data Access Audit Logs for Vertex AI
-#    Disabled by default! Required to trace WHICH service account called WHICH
-#    model from WHICH source IP during low-and-slow probing or a 1,000x spike.
-resource "google_project_iam_audit_config" "vertex_ai_data_access_logs" {
+# 3. Layer 5: Enable Data Access Audit Logs on BOTH Vertex AI AND Gemini API
+#    Disabled by default! Must be enabled BEFORE an incident to capture
+#    principalEmail, callerIp, callerSuppliedUserAgent, and methodName.
+resource "google_project_iam_audit_config" "ai_data_access_logs" {
+  for_each = toset([
+    "aiplatform.googleapis.com",
+    "generativelanguage.googleapis.com",
+  ])
+
   project = var.project_id
-  service = "aiplatform.googleapis.com"
+  service = each.value
 
   audit_log_config {
     log_type = "ADMIN_READ"
@@ -100,7 +106,48 @@ resource "google_project_iam_audit_config" "vertex_ai_data_access_logs" {
   }
 }
 
-# 4. Layer 5: Cloud Billing Budget -> Pub/Sub Circuit Breaker Topic
+# 4. Layer 5: Cloud Monitoring Alert Policy on Consumed API Request Count
+#    Mirrors the exact Metrics Explorer forensic view (grouped by credential_id
+#    across aiplatform.googleapis.com and generativelanguage.googleapis.com) so
+#    you catch runaway API keys (keyId) or Service Accounts (uniqueId) immediately.
+resource "google_monitoring_alert_policy" "ai_credential_spike_alert" {
+  project      = var.project_id
+  display_name = "AI API Request Spike by Credential ID (LLMjacking Guard)"
+  combiner     = "OR"
+  severity     = "CRITICAL"
+
+  conditions {
+    display_name = "Anomalous AI API request rate per credential_id"
+
+    condition_threshold {
+      filter = <<-EOT
+        resource.type = "consumed_api"
+        AND metric.type = "serviceruntime.googleapis.com/api/request_count"
+        AND (
+          resource.labels.service = "aiplatform.googleapis.com"
+          OR resource.labels.service = "generativelanguage.googleapis.com"
+        )
+      EOT
+
+      duration        = "300s"
+      comparison      = "COMPARISON_GT"
+      threshold_value = 5000
+
+      aggregations {
+        alignment_period     = "60s"
+        per_series_aligner   = "ALIGN_SUM"
+        cross_series_reducer = "REDUCE_SUM"
+        group_by_fields      = ["metric.label.credential_id", "resource.label.service"]
+      }
+    }
+  }
+
+  documentation {
+    content = "Anomalous Vertex AI or Gemini API traffic detected for a single credential_id (API keyId or Service Account numeric uniqueId). Run scripts/forensic_triage.sh immediately to map credential_id to an identity and inspect callerIp/methodName."
+  }
+}
+
+# 5. Layer 5: Cloud Billing Budget -> Pub/Sub Circuit Breaker Topic
 resource "google_pubsub_topic" "billing_killswitch" {
   project = var.project_id
   name    = "ai-billing-killswitch-events"

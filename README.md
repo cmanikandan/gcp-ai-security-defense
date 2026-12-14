@@ -49,13 +49,15 @@ Security does not have to be an all-or-nothing rewrite. Every control in this re
 │   ├── terraform.tfvars.example                  # Sample variables file (never commit real secrets!)
 │   ├── 01_org_policies.tf                        # Layer 1 & 2: Ban static keys, block raw AI Studio API, allowlist Gemini 4
 │   ├── 02_workload_identity_and_vpcsc.tf         # Layer 1 & 3: Dedicated least-privilege SA, GitHub WIF, VPC-SC (dry-run)
-│   └── 03_model_armor_and_monitoring.tf          # Layer 4 & 5: Model Armor template + Floor Settings, Audit Logs, Budget Pub/Sub
+│   ├── 03_model_armor_and_monitoring.tf          # Layer 4 & 5: Model Armor Floor Settings, Dual-API Audit Logs, Credential Spike Alert & Budget Pub/Sub
+│   └── 04_optional_restricted_api_key.tf         # Optional Sandbox Pattern: IP- and API-restricted API key (disabled by default)
 ├── app/
 │   ├── secure_gemini_client.py                   # Keyless Gemini 4 (google-genai >= 3.8.0 Interactions API, store=False) + Model Armor
 │   └── billing_circuit_breaker.py                # Cloud Run function: auto-disables sandbox Vertex AI API at 100% budget cap
 ├── scripts/
 │   ├── simulate_ai_attacks.py                    # Free ($0) 60-second local simulator replaying 7 real AI attacks
 │   ├── audit_ai_security.sh                      # 100% read-only ($0) gcloud security posture audit for any GCP project
+│   ├── forensic_triage.sh                        # 100% read-only ($0) incident helper: maps SA uniqueId, lists API keys & queries dual-API audit logs
 │   └── uninstall_gcp.sh                          # Safe sandbox teardown script (--dry-run default, preserves org defaults)
 ├── tests/
 │   ├── eval_security_suite.py                    # 20-case Red-Team AI Security Eval Scorecard (100% block / 0% false positives)
@@ -90,12 +92,14 @@ python3 tests/eval_security_suite.py
 pytest -v
 ```
 
-### Audit Any Live Google Cloud Project (100% Read-Only, `$0`)
-
-Run this script in Google Cloud Shell or any authenticated terminal to inspect a project for static SA keys, overly broad default SA roles, unrestricted Gemini API keys, missing `vertexai.allowedModels`, disabled Vertex AI Data Access Audit Logs, and missing Model Armor Floor Settings:
+### Audit or Run Forensic Triage on Any Live Google Cloud Project (100% Read-Only, `$0`)
 
 ```bash
+# Proactive posture audit (finds static SA keys, default SA Editor, unrestricted API keys, missing logs/Model Armor)
 ./scripts/audit_ai_security.sh <YOUR_GCP_PROJECT_ID>
+
+# Incident forensic triage (maps Metrics Explorer numeric SA uniqueId -> email & queries dual-API callerIp/userAgent logs)
+./scripts/forensic_triage.sh <YOUR_GCP_PROJECT_ID> 14
 ```
 
 ---

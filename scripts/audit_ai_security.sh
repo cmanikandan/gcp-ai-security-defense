@@ -58,16 +58,19 @@ gcloud org-policies describe vertexai.allowedModels \
   echo "  [WARN] No effective vertexai.allowedModels policy found (all Model Garden models callable!)."
 
 echo ""
-echo "[5/6] Checking whether Vertex AI Data Access Audit Logs are enabled..."
+echo "[5/6] Checking whether Data Access Audit Logs are enabled for Vertex AI & Gemini API..."
 gcloud projects get-iam-policy "$PROJECT_ID" --format=json 2>/dev/null | \
   python3 -c '
 import json, sys
 p = json.load(sys.stdin)
-cfgs = [c for c in p.get("auditConfigs", []) if c.get("service") in ("aiplatform.googleapis.com", "allServices")]
-if cfgs:
-    print("  [PASS] Audit config found:", json.dumps(cfgs))
+targets = {"aiplatform.googleapis.com", "generativelanguage.googleapis.com", "allServices"}
+cfgs = [c for c in p.get("auditConfigs", []) if c.get("service") in targets]
+found = {c.get("service") for c in cfgs}
+if "allServices" in found or {"aiplatform.googleapis.com", "generativelanguage.googleapis.com"} <= found:
+    print("  [PASS] Data Access Audit Logs enabled for both AI APIs:", json.dumps(cfgs))
 else:
-    print("  [HIGH RISK] Data Access Audit Logs are NOT enabled for aiplatform.googleapis.com!")
+    print("  [HIGH RISK] Missing Data Access Audit Logs! Found:", list(found))
+    print("              Enable DATA_READ & DATA_WRITE on aiplatform.googleapis.com AND generativelanguage.googleapis.com.")
 '
 
 echo ""

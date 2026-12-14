@@ -202,7 +202,7 @@ def test_secure_gemini_client_blocks_injection_before_llm_call():
         _restore_modules(saved)
 
 
-@pytest.mark.parametrize("script_name", ["audit_ai_security.sh", "uninstall_gcp.sh"])
+@pytest.mark.parametrize("script_name", ["audit_ai_security.sh", "forensic_triage.sh", "uninstall_gcp.sh"])
 def test_shell_scripts_pass_bash_syntax_check(script_name):
     script = ROOT / "scripts" / script_name
     assert script.exists()

@@ -49,3 +49,9 @@ variable "corp_egress_cidrs" {
   type        = list(string)
   default     = ["203.0.113.0/24"]
 }
+
+variable "create_sandbox_restricted_api_key" {
+  description = "Set true ONLY in isolated sandboxes that require an IP- and API-restricted API key instead of keyless WIF"
+  type        = bool
+  default     = false
+}

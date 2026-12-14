@@ -344,6 +344,11 @@ resource "google_iam_workload_identity_pool_provider" "github_provider" {
 }
 ```
 
+### Don't overlook human accounts and sandbox API keys
+
+* **Enforce 2-Step Verification (2FA) on every user account:** Leaked code keys are not the only entry point. A phished developer account without 2FA can mint new keys or invoke models directly. Require 2FA across your Cloud Identity / Google Workspace org and review human user activity (`principalEmail`) during every incident.
+* **If a sandbox genuinely requires an API key, never leave it unrestricted:** In isolated hackathons or legacy frontends where keyless Workload Identity is not yet possible, lock every key with **API restrictions** (allow *only* `generativelanguage.googleapis.com`) and **application/IP restrictions** (`allowed_ips` or HTTP referrers). See `terraform/04_optional_restricted_api_key.tf` in the companion repo for a ready-to-use `google_apikeys_key` example.
+
 ---
 
 ## Step 3 (Layer 2): Allowlist only the models you actually use
@@ -629,38 +634,80 @@ def ask_enterprise_assistant(user_prompt: str) -> str:
 
 ---
 
-## Step 6 (Layer 5): Catch low-and-slow probing and stop 1,000x spikes automatically
+## Step 6 (Layer 5): Catch low-and-slow probing, run rapid forensics, and stop 1,000x spikes automatically
 
-Here is a painful lesson from real investigations: when teams spot a 1,000x Vertex AI billing spike and ask *"Who called this model, from which IP, and when did it begin?"*, they often discover **they have no logs**.
+Here is a painful lesson from real investigations: when teams spot a 1,000x AI billing spike and ask *"Who called this model, from which IP, and when did it begin?"*, they often discover **they have no logs**.
 
-Google Cloud records Admin Activity logs by default, but **Data Access Audit Logs**—which capture every `generateContent` / `predict` call, caller identity, model ID, and source IP—are **disabled by default** to save log volume. Turning them on for `aiplatform.googleapis.com` is mandatory for enterprise AI.
+> [!IMPORTANT]
+> **Shared Responsibility & Forensics Reality Check:** Under Google Cloud's [Shared Responsibility and Shared Fate](https://docs.cloud.google.com/architecture/framework/security/shared-responsibility-shared-fate) model, Google Cloud proactively notifies you when it detects suspicious AI abuse and helps you navigate telemetry—and can transfer your case to Billing support *after* you complete remediation. However, Google cannot run forensic investigations inside your own environment, and **Data Access Audit Logs cannot be enabled retroactively**. Turning them on *before* an incident is essential.
+
+Google Cloud records Admin Activity logs by default, but **Data Access Audit Logs**—which capture every API call, authenticating identity, source IP, and user-agent—are **disabled by default** to save log volume. Enable them on **both** `aiplatform.googleapis.com` (Vertex AI) and `generativelanguage.googleapis.com` (Gemini Developer API / AI Studio).
 
 Pair Data Access Audit Logs with three automated safety nets:
 
-1. **Cloud Logging & Cloud Monitoring alerts:** Alert when a service account invokes a model ID for the first time, calls Vertex AI from an unrecognized IP, or jumps 5x above its 7-day token average. This exposes quiet **low-and-slow probing** weeks before a mass attack.
+1. **Cloud Monitoring per-credential spike alert:** Alert automatically on `serviceruntime.googleapis.com/api/request_count` grouped by `credential_id` across both AI APIs—catching runaway API keys (`keyId`) or Service Accounts (numeric `uniqueId`) within minutes.
 2. **Security Command Center (AI Protection):** Continuously tracks AI assets, detects exposed credentials and risky IAM paths, and sends actionable findings to **Google SecOps** (and back to **CodeMender** when a code fix is needed).
 3. **Automated Billing Circuit Breaker (for dev/sandbox projects):** Connect a **Cloud Billing Budget** (alerts at 25% and 50%, hard cap at 100%) to a **Cloud Pub/Sub** topic and a small **Cloud Run** function. If a sandbox project hits 100% of its monthly AI budget, the function disables `aiplatform.googleapis.com` in seconds—capping a potential $50,000 leak at $500.
 
 ![Catching Low-and-Slow Probing and Stopping 1,000x Spikes Automatically](diagrams/05_detection_and_killswitch.png)
 
-*Figure 6. Dual-track detection and containment: Track A catches quiet probing and sudden token anomalies via Vertex AI Data Access Audit Logs and Security Command Center; Track B automatically caps sandbox spend via a Billing Budget Pub/Sub circuit breaker.*
+*Figure 6. Dual-track detection and containment: Track A catches quiet probing and sudden token anomalies via dual-API Data Access Audit Logs, Cloud Monitoring per-credential alerts, and Security Command Center; Track B automatically caps sandbox spend via a Billing Budget Pub/Sub circuit breaker.*
 
-### Terraform: Vertex AI Data Access Logs & Billing Budget Pub/Sub Topic
+### Terraform: Dual-API Data Access Logs, Per-Credential Monitoring Alert & Billing Budget
 
 ```hcl
-# terraform/03_model_armor_and_monitoring.tf (Audit & Billing excerpt)
+# terraform/03_model_armor_and_monitoring.tf (Audit, Monitoring & Billing excerpt)
 
-# 1. Turn ON Vertex AI Data Access Audit Logs (OFF by default!)
-resource "google_project_iam_audit_config" "vertex_ai_data_access_logs" {
+# 1. Turn ON Data Access Audit Logs on BOTH Vertex AI and Gemini API (OFF by default!)
+resource "google_project_iam_audit_config" "ai_data_access_logs" {
+  for_each = toset([
+    "aiplatform.googleapis.com",
+    "generativelanguage.googleapis.com",
+  ])
+
   project = var.project_id
-  service = "aiplatform.googleapis.com"
+  service = each.value
 
   audit_log_config { log_type = "ADMIN_READ" }
   audit_log_config { log_type = "DATA_READ" }
   audit_log_config { log_type = "DATA_WRITE" }
 }
 
-# 2. Cloud Billing Budget -> Pub/Sub Circuit Breaker Topic
+# 2. Alert automatically when any single API key (keyId) or SA (uniqueId) spikes
+resource "google_monitoring_alert_policy" "ai_credential_spike_alert" {
+  project      = var.project_id
+  display_name = "AI API Request Spike by Credential ID (LLMjacking Guard)"
+  combiner     = "OR"
+  severity     = "CRITICAL"
+
+  conditions {
+    display_name = "Anomalous AI API request rate per credential_id"
+
+    condition_threshold {
+      filter = <<-EOT
+        resource.type = "consumed_api"
+        AND metric.type = "serviceruntime.googleapis.com/api/request_count"
+        AND (
+          resource.labels.service = "aiplatform.googleapis.com"
+          OR resource.labels.service = "generativelanguage.googleapis.com"
+        )
+      EOT
+
+      duration        = "300s"
+      comparison      = "COMPARISON_GT"
+      threshold_value = 5000
+
+      aggregations {
+        alignment_period     = "60s"
+        per_series_aligner   = "ALIGN_SUM"
+        cross_series_reducer = "REDUCE_SUM"
+        group_by_fields      = ["metric.label.credential_id", "resource.label.service"]
+      }
+    }
+  }
+}
+
+# 3. Cloud Billing Budget -> Pub/Sub Circuit Breaker Topic
 resource "google_pubsub_topic" "billing_killswitch" {
   project = var.project_id
   name    = "ai-billing-killswitch-events"
@@ -735,32 +782,49 @@ def handle_billing_alert(cloud_event):
     print(f"[CircuitBreaker] TRIPPED: Disabled {VERTEX_SERVICE}.")
 ```
 
-### Cloud Logging query: Hunt for "low-and-slow" probing in 10 seconds
+### Forensics playbook: pinpoint the exact abused key, IP, and method in 2 minutes
 
-Paste this filter into **Logs Explorer** to inspect every principal, source IP, and Gemini 4 / Vertex AI model invoked over the last 30 days (covering both the `v1` Interactions API and `GenerateContent`):
+When investigating a spike (or checking for quiet low-and-slow probing), use two complementary tools:
 
-```text
-logName="projects/YOUR_PROJECT_ID/logs/cloudaudit.googleapis.com%2Fdata_access"
-protoPayload.serviceName="aiplatform.googleapis.com"
-protoPayload.methodName=~"(CreateInteraction|GenerateContent|StreamGenerateContent|Predict)"
-```
+1. **Metrics Explorer (works even if Data Access Audit Logs were off before the incident!):**
+   * Open **Monitoring → Metrics Explorer**, select Resource type **`Consumed API`**, and Metric **`Request count`** (`serviceruntime.googleapis.com/api/request_count`).
+   * Filter `service = generativelanguage.googleapis.com` **or** `aiplatform.googleapis.com`, and align the time window with the billing spike.
+   * **Find the exact abused credential:** Aggregate by **`Sum` by `credential_id`**. This reveals the exact **`keyId`** (for API keys) or numeric **`uniqueId`** (for Service Accounts).
+   * **Find which API methods were abused:** Add a filter `credential_id = <ABUSED_ID>` and aggregate by **`Sum` by `method`**.
+2. **Cloud Audit Logs in Logs Explorer (requires Data Access Audit Logs enabled beforehand):**
+   * Paste this dual-service filter into **Logs Explorer**:
+     ```text
+     logName="projects/YOUR_PROJECT_ID/logs/cloudaudit.googleapis.com%2Fdata_access"
+     protoPayload.serviceName=("generativelanguage.googleapis.com" OR "aiplatform.googleapis.com")
+     protoPayload.methodName=~"(CreateInteraction|GenerateContent|StreamGenerateContent|Predict)"
+     ```
+   * Inspect these exact forensic fields on each matching entry:
+     * **Who called it:** `protoPayload.authenticationInfo.principalEmail`
+     * **Attacker source IP:** `protoPayload.requestMetadata.callerIp`
+     * **Client / proxy fingerprint:** `protoPayload.requestMetadata.callerSuppliedUserAgent`
+     * **Exact request trace:** `insertId`, `operation.id`, `protoPayload.methodName`, and `protoPayload.request`
+   * If the compromised key called the Gemini Developer API via AI Studio, also inspect **Google AI Studio Logs and Datasets** (when request logging was enabled).
 
 ---
 
 ## Your 15-minute incident response runbook (when an AI key leaks)
 
-If you ever receive an abuse warning or catch a Vertex AI spike, **never stop after deleting one key**. Day-2 recurrences happen when teams overlook extra static keys on the same service account, separate Workbench/AI Studio API keys, or broad IAM roles.
+If you ever receive an abuse warning or catch a Vertex AI / Gemini API spike, **never stop after deleting one key**. Day-2 recurrences happen when teams overlook extra static keys on the same service account, separate Workbench/AI Studio API keys, or broad IAM roles.
 
-Run these five steps in order:
+Run these six steps in order:
 
 ```bash
 export PROJECT_ID="your-compromised-project"
 export COMPROMISED_SA="your-sa@${PROJECT_ID}.iam.gserviceaccount.com"
 
-# Step 1: Disable the compromised service account immediately (stops active bleed)
+# Step 1: Run read-only forensic triage (maps Metrics Explorer numeric uniqueId -> SA email,
+# lists all API keys & restrictions, and dumps dual-service Audit Log IPs & user-agents)
+./scripts/forensic_triage.sh "$PROJECT_ID" 14
+
+# Step 2: Disable the compromised service account immediately (stops active bleed)
 gcloud iam service-accounts disable "$COMPROMISED_SA" --project="$PROJECT_ID"
 
-# Step 2: List and delete ALL user-managed keys on EVERY service account in the project
+# Step 3: List and delete ALL user-managed keys on EVERY service account in the project
 for SA in $(gcloud iam service-accounts list --project="$PROJECT_ID" --format="value(email)"); do
   for KEY_ID in $(gcloud iam service-accounts keys list \
       --iam-account="$SA" --managed-by=user --format="value(name.basename())"); do
@@ -769,21 +833,21 @@ for SA in $(gcloud iam service-accounts list --project="$PROJECT_ID" --format="v
   done
 done
 
-# Step 3: Audit & delete ANY leaked Gemini / Workbench API keys in the project
+# Step 4: Audit & delete ANY leaked Gemini / Workbench API keys (or restrict surviving sandbox keys)
 gcloud services api-keys list --project="$PROJECT_ID" \
-  --format="table(uid,displayName,restrictions.apiTargets.service)"
+  --format="table(uid,displayName,restrictions.apiTargets.service,restrictions.serverKeyRestrictions.allowedIps)"
 # Delete confirmed abused keys:
 # gcloud services api-keys delete <KEY_UID> --project="$PROJECT_ID" --quiet
 
-# Step 4: Strip excessive roles (Editor/Owner) from default Service Accounts
+# Step 5: Strip excessive roles (Editor/Owner) from default Service Accounts & check human 2FA
 gcloud projects get-iam-policy "$PROJECT_ID" \
   --flatten="bindings[].members" \
   --filter="bindings.members:compute@developer.gserviceaccount.com OR bindings.members:appspot.gserviceaccount.com" \
   --format="table(bindings.role,bindings.members)"
 
-# Step 5: Check 30 days of Data Access logs & Metrics Explorer for root cause,
-# then run `cm find .` with CodeMender on the project repo to patch any leaked
-# credential logic before submitting remediation verification to Google Cloud Support.
+# Step 6: Run `cm find .` with CodeMender on the repo to remove any hardcoded keys,
+# confirm Metrics Explorer traffic by credential_id has dropped to 0, and then
+# submit remediation confirmation to Google Cloud Support (and Billing support if needed).
 ```
 
 ---
@@ -926,6 +990,10 @@ Stopping modern AI attacks does not require an all-or-nothing security overhaul.
 * [VPC Service Controls overview](https://docs.cloud.google.com/vpc-service-controls/docs/overview)
 * [Model Armor templates and Floor Settings documentation](https://docs.cloud.google.com/model-armor/configure-floor-settings)
 * [Cloud Audit Logs for Vertex AI](https://docs.cloud.google.com/vertex-ai/docs/general/audit-logging)
+* [Monitor API usage with Metrics Explorer](https://docs.cloud.google.com/apis/docs/monitoring)
+* [API key restrictions best practices](https://docs.cloud.google.com/docs/authentication/api-keys#api_key_restrictions)
+* [Shared responsibility and shared fate on Google Cloud](https://docs.cloud.google.com/architecture/framework/security/shared-responsibility-shared-fate)
+* [Google AI Studio Logs and Datasets](https://ai.google.dev/gemini-api/docs/logs-datasets)
 * [Programmatic Cloud Billing budget notifications with Pub/Sub](https://docs.cloud.google.com/billing/docs/how-to/budgets-programmatic-notifications)
 * [Security Command Center overview](https://docs.cloud.google.com/security-command-center/docs/concepts-security-command-center-overview)
 * [Google Cloud Pricing Calculator](https://cloud.google.com/products/calculator)
