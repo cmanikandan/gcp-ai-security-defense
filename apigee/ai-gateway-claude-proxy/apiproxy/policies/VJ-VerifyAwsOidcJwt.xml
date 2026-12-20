@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<VerifyJWT async="false" continueOnError="false" enabled="true" name="VJ-VerifyAwsOidcJwt">
+    <DisplayName>VJ-VerifyAwsOidcJwt</DisplayName>
+    <!--
+        Validates a short-lived OIDC / federated Bearer JWT minted by an AWS
+        workload identity (EKS IRSA, AWS Cognito, or STS-to-OIDC broker).
+        Eliminates static long-lived API keys from AWS Lambda/ECS services.
+        Replace the JWKS URI and Issuer with your enterprise identity provider.
+    -->
+    <Algorithm>RS256</Algorithm>
+    <PublicKey>
+        <JWKS uri="https://oidc.example.com/.well-known/jwks.json"/>
+    </PublicKey>
+    <Issuer>https://oidc.example.com</Issuer>
+    <Audience>apigee-ai-gateway</Audience>
+</VerifyJWT>

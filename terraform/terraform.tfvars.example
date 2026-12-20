@@ -10,3 +10,11 @@ access_policy_id   = "555666777888"
 billing_account_id = "012345-6789AB-CDEF01"
 github_repo        = "your-org/your-ai-app"
 corp_egress_cidrs  = ["203.0.113.0/24"]
+
+# Optional: Enable multi-cloud AWS + Anthropic Claude governance via Apigee AI Gateway
+# enable_apigee_ai_gateway   = true
+# apigee_org_id              = "my-ai-sandbox-project"
+# apigee_environment         = "ai-prod"
+# apigee_ai_gateway_hostname = "ai-gateway.example.com"
+# claude_upstream_host       = "bedrock-mantle.us-east-1.api.aws"
+

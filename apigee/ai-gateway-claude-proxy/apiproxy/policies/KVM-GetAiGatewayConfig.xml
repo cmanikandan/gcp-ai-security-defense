@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<KeyValueMapOperations async="false" continueOnError="false" enabled="true" name="KVM-GetAiGatewayConfig" mapIdentifier="ai-gateway-config">
+    <DisplayName>KVM-GetAiGatewayConfig</DisplayName>
+    <!--
+        Reads environment-scoped configuration from the Terraform-managed
+        encrypted Apigee KVM ("ai-gateway-config") so project IDs, Model Armor
+        template paths, and upstream credentials are never hardcoded in git.
+    -->
+    <Scope>environment</Scope>
+    <Get assignTo="modelArmorTemplate">
+        <Key>
+            <Parameter>model_armor_template</Parameter>
+        </Key>
+    </Get>
+    <Get assignTo="private.upstream_auth_token">
+        <Key>
+            <Parameter>claude_upstream_bearer_token</Parameter>
+        </Key>
+    </Get>
+    <Get assignTo="vertexEmbeddingUrl">
+        <Key>
+            <Parameter>vertex_embedding_url</Parameter>
+        </Key>
+    </Get>
+    <Get assignTo="vectorSearchFindUrl">
+        <Key>
+            <Parameter>vector_search_find_url</Parameter>
+        </Key>
+    </Get>
+    <Get assignTo="vectorSearchUpsertUrl">
+        <Key>
+            <Parameter>vector_search_upsert_url</Parameter>
+        </Key>
+    </Get>
+    <Get assignTo="vectorSearchDeployedIndexId">
+        <Key>
+            <Parameter>vector_search_deployed_index_id</Parameter>
+        </Key>
+    </Get>
+</KeyValueMapOperations>

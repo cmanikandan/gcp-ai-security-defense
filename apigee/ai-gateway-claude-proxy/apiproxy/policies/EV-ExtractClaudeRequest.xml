@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<ExtractVariables async="false" continueOnError="false" enabled="true" name="EV-ExtractClaudeRequest">
+    <DisplayName>EV-ExtractClaudeRequest</DisplayName>
+    <!--
+        Extracts Anthropic Messages API fields (model ID and latest user prompt)
+        plus FinOps / audit telemetry headers sent by the AWS caller.
+    -->
+    <Source>request</Source>
+    <IgnoreUnresolvedVariables>true</IgnoreUnresolvedVariables>
+    <Header name="X-Tenant-Id">
+        <Pattern ignoreCase="false">{telemetry.tenant_id}</Pattern>
+    </Header>
+    <Header name="X-App-Id">
+        <Pattern ignoreCase="false">{telemetry.app_id}</Pattern>
+    </Header>
+    <Header name="X-Cost-Center">
+        <Pattern ignoreCase="false">{telemetry.cost_center}</Pattern>
+    </Header>
+    <Header name="X-Request-Id">
+        <Pattern ignoreCase="false">{telemetry.request_id}</Pattern>
+    </Header>
+    <JSONPayload>
+        <Variable name="claude.model">
+            <JSONPath>$.model</JSONPath>
+        </Variable>
+        <Variable name="claude.user_prompt">
+            <JSONPath>$.messages[-1].content</JSONPath>
+        </Variable>
+    </JSONPayload>
+</ExtractVariables>

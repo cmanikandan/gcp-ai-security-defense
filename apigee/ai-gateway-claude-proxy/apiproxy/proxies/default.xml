@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<ProxyEndpoint name="default">
+    <Description>
+        Ingress endpoint for AWS workloads calling Anthropic Claude via Apigee AI Gateway.
+        Enforces keyless OIDC JWT auth, token burst limits, Model Armor prompt/response
+        sanitization, daily tenant token quotas, opt-in semantic caching, and unified
+        Cloud Logging audit telemetry.
+    </Description>
+
+    <PreFlow name="PreFlow">
+        <Request>
+            <!-- 1. Authenticate AWS workload via short-lived OIDC/federated Bearer JWT (no static keys) -->
+            <Step>
+                <Name>VJ-VerifyAwsOidcJwt</Name>
+            </Step>
+            <!-- 2. Load environment-specific Model Armor template and upstream config from encrypted KVM -->
+            <Step>
+                <Name>KVM-GetAiGatewayConfig</Name>
+            </Step>
+            <!-- 3. Extract Claude model ID, latest user message, and tenant/cost-center telemetry -->
+            <Step>
+                <Name>EV-ExtractClaudeRequest</Name>
+            </Step>
+            <!-- 4. Protect against prompt-stuffing token spikes (HTTP 429 on burst abuse) -->
+            <Step>
+                <Name>PTL-PromptTokenLimit</Name>
+            </Step>
+            <!-- 5. Screen user prompt with Google Cloud Model Armor BEFORE tokens are spent -->
+            <Step>
+                <Name>SUP-SanitizeUserPrompt</Name>
+            </Step>
+            <!-- 6. Block with HTTP 403 if any Model Armor input filter matched -->
+            <Step>
+                <Name>RF-ModelArmorBlocked</Name>
+                <Condition>(SanitizeUserPrompt.SUP-SanitizeUserPrompt.piAndJailbreakFilterResult.matchState = "MATCH_FOUND") or (SanitizeUserPrompt.SUP-SanitizeUserPrompt.maliciousUriFilterResult.matchState = "MATCH_FOUND") or (SanitizeUserPrompt.SUP-SanitizeUserPrompt.raiFilterResult.matchState = "MATCH_FOUND") or (SanitizeUserPrompt.SUP-SanitizeUserPrompt.csamFilterFilterResult.matchState = "MATCH_FOUND") or (SanitizeUserPrompt.SUP-SanitizeUserPrompt.sdpFilterResult.inspectResult.matchState = "MATCH_FOUND")</Condition>
+            </Step>
+            <!-- 7. Enforce per-tenant daily LLM token quota (Denial-of-Wallet guard, HTTP 429) -->
+            <Step>
+                <Name>LTQ-EnforceTokenQuota</Name>
+            </Step>
+            <!-- 8. Opt-in Vertex AI Semantic Cache lookup (ONLY for non-personalized, cache-eligible requests) -->
+            <Step>
+                <Name>SCL-SemanticCacheLookup</Name>
+                <Condition>request.header.x-cache-eligible = "true"</Condition>
+            </Step>
+        </Request>
+
+        <Response>
+            <!-- 9. Screen Claude output with Model Armor before returning to the AWS caller -->
+            <Step>
+                <Name>SMR-SanitizeModelResponse</Name>
+                <Condition>response.header.Cached-Content != "true"</Condition>
+            </Step>
+            <!-- 10. Block/redact response with HTTP 403 if Model Armor flags leaked PII or harmful output -->
+            <Step>
+                <Name>RF-ModelArmorBlocked</Name>
+                <Condition>(SanitizeModelResponse.SMR-SanitizeModelResponse.piAndJailbreakFilterResult.matchState = "MATCH_FOUND") or (SanitizeModelResponse.SMR-SanitizeModelResponse.maliciousUriFilterResult.matchState = "MATCH_FOUND") or (SanitizeModelResponse.SMR-SanitizeModelResponse.raiFilterResult.matchState = "MATCH_FOUND") or (SanitizeModelResponse.SMR-SanitizeModelResponse.csamFilterFilterResult.matchState = "MATCH_FOUND") or (SanitizeModelResponse.SMR-SanitizeModelResponse.sdpFilterResult.inspectResult.matchState = "MATCH_FOUND")</Condition>
+            </Step>
+            <!-- 11. Tally actual Anthropic output_tokens into the shared per-tenant quota counter -->
+            <Step>
+                <Name>LTQ-CountTokenUsage</Name>
+                <Condition>response.header.Cached-Content != "true"</Condition>
+            </Step>
+            <!-- 12. Populate Semantic Cache only for clean, cache-eligible responses -->
+            <Step>
+                <Name>SCP-SemanticCachePopulate</Name>
+                <Condition>(request.header.x-cache-eligible = "true") and (response.header.Cached-Content != "true") and (response.status.code = 200)</Condition>
+            </Step>
+        </Response>
+    </PreFlow>
+
+    <Flows>
+        <Flow name="AnthropicMessages">
+            <Description>Anthropic Messages API endpoint (/v1/ai/claude/messages)</Description>
+            <Condition>(proxy.pathsuffix MatchesPath "/messages") and (request.verb = "POST")</Condition>
+        </Flow>
+    </Flows>
+
+    <PostClientFlow name="PostClientFlow">
+        <Response>
+            <!-- 13. Emit unified structured governance/cost audit log to Google Cloud Logging -->
+            <Step>
+                <Name>ML-CloudLoggingAudit</Name>
+            </Step>
+        </Response>
+    </PostClientFlow>
+
+    <HTTPProxyConnection>
+        <BasePath>/v1/ai/claude</BasePath>
+        <VirtualHost>secure</VirtualHost>
+    </HTTPProxyConnection>
+
+    <RouteRule name="AnthropicClaudeTarget">
+        <TargetEndpoint>default</TargetEndpoint>
+    </RouteRule>
+</ProxyEndpoint>

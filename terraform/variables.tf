@@ -55,3 +55,39 @@ variable "create_sandbox_restricted_api_key" {
   type        = bool
   default     = false
 }
+
+# -----------------------------------------------------------------------------
+# Optional Multi-Cloud Module Variables (05_apigee_ai_gateway.tf)
+# Disabled by default so single-cloud Vertex AI users incur $0 Apigee cost.
+# -----------------------------------------------------------------------------
+
+variable "enable_apigee_ai_gateway" {
+  description = "Set true to provision Apigee AI Gateway resources for multi-cloud AWS + Anthropic Claude governance"
+  type        = bool
+  default     = false
+}
+
+variable "apigee_org_id" {
+  description = "Existing Google Cloud Apigee Organization ID (usually matches project_id)"
+  type        = string
+  default     = "your-apigee-org-id"
+}
+
+variable "apigee_environment" {
+  description = "Existing Comprehensive Apigee environment name (required for Model Armor & Semantic Caching)"
+  type        = string
+  default     = "ai-prod"
+}
+
+variable "apigee_ai_gateway_hostname" {
+  description = "HTTPS hostname exposed by the Apigee AI Gateway Environment Group"
+  type        = string
+  default     = "ai-gateway.example.com"
+}
+
+variable "claude_upstream_host" {
+  description = "Upstream Anthropic Claude host (Amazon Bedrock Mantle e.g. bedrock-mantle.us-east-1.api.aws, or api.anthropic.com)"
+  type        = string
+  default     = "bedrock-mantle.us-east-1.api.aws"
+}
+

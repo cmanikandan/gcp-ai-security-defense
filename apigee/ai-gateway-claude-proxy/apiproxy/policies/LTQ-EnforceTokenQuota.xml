@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<LLMTokenQuota async="false" continueOnError="false" enabled="true" name="LTQ-EnforceTokenQuota" type="calendar">
+    <DisplayName>LTQ-EnforceTokenQuota</DisplayName>
+    <!--
+        Request-flow Enforcement Half of the Apigee LLMTokenQuota pattern.
+        Checks whether the tenant (X-Tenant-Id) still has remaining daily token
+        budget in the shared counter before calling Anthropic Claude.
+        Returns HTTP 429 Too Many Requests when the Denial-of-Wallet cap is hit.
+    -->
+    <Allow count="500000"/>
+    <Interval>1</Interval>
+    <TimeUnit>day</TimeUnit>
+    <Identifier ref="request.header.x-tenant-id"/>
+    <Distributed>true</Distributed>
+    <Synchronous>true</Synchronous>
+    <StartTime>2026-01-01 00:00:00</StartTime>
+    <LLMModelSource>{jsonPath('$.model',request.content,true)}</LLMModelSource>
+    <EnforceOnly>true</EnforceOnly>
+    <SharedName>claude-tenant-token-quota</SharedName>
+</LLMTokenQuota>

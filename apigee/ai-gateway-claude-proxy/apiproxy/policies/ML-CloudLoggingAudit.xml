@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<MessageLogging async="false" continueOnError="true" enabled="true" name="ML-CloudLoggingAudit">
+    <DisplayName>ML-CloudLoggingAudit</DisplayName>
+    <!--
+        Emits structured governance, security, and FinOps telemetry for every
+        multi-cloud AWS -> Anthropic Claude call into Google Cloud Logging.
+        Notice: logs metadata, token counts, and Model Armor verdicts ONLY —
+        NEVER logs raw user prompts or PII payloads.
+    -->
+    <CloudLogging>
+        <LogName>projects/{organization.name}/logs/apigee-ai-gateway-claude</LogName>
+        <Message contentType="application/json">{
+  "gateway": "apigee-ai-gateway",
+  "provider": "aws-anthropic-claude",
+  "tenant_id": "{telemetry.tenant_id}",
+  "app_id": "{telemetry.app_id}",
+  "cost_center": "{telemetry.cost_center}",
+  "request_id": "{telemetry.request_id}",
+  "correlation_id": "{request.header.MA-Client-Correlation-Id}",
+  "caller_subject": "{jwt.VJ-VerifyAwsOidcJwt.claim.sub}",
+  "model": "{claude.model}",
+  "http_status": "{response.status.code}",
+  "cache_hit": "{response.header.Cached-Content}",
+  "input_tokens": "{jsonPath('$.usage.input_tokens',response.content,true)}",
+  "output_tokens": "{jsonPath('$.usage.output_tokens',response.content,true)}",
+  "model_armor_prompt_pi": "{SanitizeUserPrompt.SUP-SanitizeUserPrompt.piAndJailbreakFilterResult.matchState}",
+  "model_armor_prompt_sdp": "{SanitizeUserPrompt.SUP-SanitizeUserPrompt.sdpFilterResult.inspectResult.matchState}",
+  "model_armor_response_sdp": "{SanitizeModelResponse.SMR-SanitizeModelResponse.sdpFilterResult.inspectResult.matchState}",
+  "quota_used_tokens": "{ratelimit.LTQ-EnforceTokenQuota.used.count}"
+}</Message>
+        <Labels>
+            <Label>
+                <Key>component</Key>
+                <Value>apigee-ai-gateway</Value>
+            </Label>
+            <Label>
+                <Key>cloud_origin</Key>
+                <Value>aws</Value>
+            </Label>
+        </Labels>
+        <ResourceType>api</ResourceType>
+    </CloudLogging>
+</MessageLogging>

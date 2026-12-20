@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<SanitizeModelResponse async="false" continueOnError="true" enabled="true" name="SMR-SanitizeModelResponse">
+    <DisplayName>SMR-SanitizeModelResponse</DisplayName>
+    <!--
+        Invokes Google Cloud Model Armor on Anthropic Claude's response BEFORE
+        returning it to the AWS workload. Screens for leaked PII/credentials,
+        malicious URIs, and indirect prompt injection payloads.
+    -->
+    <IgnoreUnresolvedVariables>true</IgnoreUnresolvedVariables>
+    <ModelArmor>
+        <TemplateName>{modelArmorTemplate}</TemplateName>
+    </ModelArmor>
+    <UserPromptSource>{claude.user_prompt}</UserPromptSource>
+    <LLMResponseSource>{jsonPath('$.content[0].text',response.content,true)}</LLMResponseSource>
+</SanitizeModelResponse>

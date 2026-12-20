@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<SemanticCachePopulate async="false" continueOnError="true" enabled="true" name="SCP-SemanticCachePopulate">
+    <DisplayName>SCP-SemanticCachePopulate</DisplayName>
+    <!--
+        Populates Vertex AI Vector Search with clean, Model-Armor-approved,
+        non-personalized responses (X-Cache-Eligible: true) for 1 hour so
+        semantically equivalent prompts avoid redundant Claude token spend.
+    -->
+    <IgnoreUnresolvedVariables>true</IgnoreUnresolvedVariables>
+    <SimilaritySearch>
+        <VertexAI>
+            <URL>{vectorSearchUpsertUrl}</URL>
+        </VertexAI>
+    </SimilaritySearch>
+    <TTLInSeconds>3600</TTLInSeconds>
+</SemanticCachePopulate>

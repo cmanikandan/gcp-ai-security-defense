@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<SanitizeUserPrompt async="false" continueOnError="true" enabled="true" name="SUP-SanitizeUserPrompt">
+    <DisplayName>SUP-SanitizeUserPrompt</DisplayName>
+    <!--
+        Invokes Google Cloud Model Armor on the incoming Anthropic Claude prompt
+        BEFORE any request leaves Google Cloud for AWS Bedrock / Anthropic.
+        Uses continueOnError="true" so RF-ModelArmorBlocked can return a uniform
+        HTTP 403 JSON response with correlation ID and matched filter details.
+        Apigee automatically forwards the MA-Client-Correlation-Id header.
+    -->
+    <IgnoreUnresolvedVariables>true</IgnoreUnresolvedVariables>
+    <ModelArmor>
+        <TemplateName>{modelArmorTemplate}</TemplateName>
+    </ModelArmor>
+    <UserPromptSource>{jsonPath('$.messages[-1].content',request.content,true)}</UserPromptSource>
+</SanitizeUserPrompt>

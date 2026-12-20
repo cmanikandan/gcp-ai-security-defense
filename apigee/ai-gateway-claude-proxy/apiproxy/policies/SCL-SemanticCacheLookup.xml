@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<SemanticCacheLookup async="false" continueOnError="true" enabled="true" name="SCL-SemanticCacheLookup">
+    <DisplayName>SCL-SemanticCacheLookup</DisplayName>
+    <!--
+        Opt-in Vertex AI Semantic Cache lookup (triggered only when the caller
+        explicitly sets X-Cache-Eligible: true for generic, non-personalized
+        queries so user-specific or PII responses are never shared across tenants).
+        On a hit (>= 0.95 cosine/dot-product similarity), Apigee returns the
+        cached response directly with Cached-Content: true ($0 Claude tokens!).
+    -->
+    <IgnoreUnresolvedVariables>true</IgnoreUnresolvedVariables>
+    <UserPromptSource>{jsonPath('$.messages[-1].content',request.content,true)}</UserPromptSource>
+    <Embeddings>
+        <VertexAI>
+            <URL>{vertexEmbeddingUrl}</URL>
+        </VertexAI>
+    </Embeddings>
+    <SimilaritySearch>
+        <VertexAI>
+            <URL>{vectorSearchFindUrl}</URL>
+            <DeployedIndexID>{vectorSearchDeployedIndexId}</DeployedIndexID>
+            <Threshold>0.95</Threshold>
+        </VertexAI>
+    </SimilaritySearch>
+</SemanticCacheLookup>

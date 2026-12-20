@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Renders 5 publication-grade Google Cloud Architecture Center diagrams using
+Renders 7 publication-grade Google Cloud Architecture Center diagrams using
 official Google Cloud SVG icons, official Roboto / Roboto Mono fonts, and
 2x DPI headless Chromium rendering.
 """
@@ -56,6 +56,8 @@ ICON_PATHS = {
     "net_sec": SCRATCH_ICONS / "legacy/network_security/network_security.svg",
     "cloud_build": SCRATCH_ICONS / "legacy/cloud_build/cloud_build.svg",
     "cloud_deploy": SCRATCH_ICONS / "legacy/cloud_deploy/cloud_deploy.svg",
+    "cloud_router": SCRATCH_ICONS / "legacy/cloud_router/cloud_router.svg",
+    "apigee_hub": SCRATCH_ICONS / "legacy/apigee_api_platform/apigee_api_platform.svg",
     "dev_tools": SCRATCH_ICONS / "cat/Category Icons/Developer Tools/SVG/Developer_Tools-512-color.svg",
 }
 
@@ -75,6 +77,10 @@ MAT_LAPTOP_SVG = """<svg viewBox="0 0 24 24" width="26" height="26" fill="#455A6
 MAT_KEY_SVG = """<svg viewBox="0 0 24 24" width="24" height="24" fill="#C62828" xmlns="http://www.w3.org/2000/svg"><path d="M12.65 10A5.99 5.99 0 0 0 7 6c-3.31 0-6 2.69-6 6s2.69 6 6 6a5.99 5.99 0 0 0 5.65-4H17v4h4v-4h2v-4H12.65zM7 14c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z"/></svg>"""
 MAT_BOT_SVG = """<svg viewBox="0 0 24 24" width="26" height="26" fill="#C62828" xmlns="http://www.w3.org/2000/svg"><path d="M19.35 10.04A7.49 7.49 0 0 0 12 4C9.11 4 6.6 5.64 5.35 8.04A5.994 5.994 0 0 0 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM13 17h-2v-2h2v2zm0-4h-2V9h2v4z"/></svg>"""
 MAT_GITHUB_SVG = """<svg viewBox="0 0 24 24" width="26" height="26" fill="#37474F" xmlns="http://www.w3.org/2000/svg"><path d="M12 2A10 10 0 0 0 2 12c0 4.42 2.87 8.17 6.84 9.5.5.08.66-.23.66-.5v-1.69c-2.77.6-3.36-1.34-3.36-1.34-.46-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.87 1.52 2.34 1.07 2.91.83.09-.65.35-1.09.63-1.34-2.22-.25-4.55-1.11-4.55-4.92 0-1.11.38-2 1.03-2.71-.1-.25-.45-1.29.1-2.64 0 0 .84-.27 2.75 1.02.79-.22 1.65-.33 2.5-.33.85 0 1.71.11 2.5.33 1.91-1.29 2.75-1.02 2.75-1.02.55 1.35.2 2.39.1 2.64.65.71 1.03 1.6 1.03 2.71 0 3.82-2.34 4.66-4.57 4.91.36.31.69.92.69 1.85V21c0 .27.16.59.67.5C19.14 20.16 22 16.42 22 12A10 10 0 0 0 12 2z"/></svg>"""
+MAT_AWS_SVG = """<svg viewBox="0 0 24 24" width="26" height="26" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12 2.5L3.5 7.2v9.6L12 21.5l8.5-4.7V7.2L12 2.5z" fill="#FFF3E0" stroke="#E65100" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 12.2L3.5 7.2M12 12.2l8.5-5M12 12.2v9.3" stroke="#E65100" stroke-width="1.5" stroke-linejoin="round"/></svg>"""
+MAT_AZURE_SVG = """<svg viewBox="0 0 24 24" width="26" height="26" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M19.35 10.04A7.49 7.49 0 0 0 12 4C9.11 4 6.6 5.64 5.35 8.04A5.994 5.994 0 0 0 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96z" fill="#E3F2FD" stroke="#1565C0" stroke-width="1.6"/><path d="M8.5 15.5l2.8-6.5h1.5l2.7 6.5h-1.6l-.5-1.3h-2.8l-.5 1.3H8.5zm2.5-2.5h2l-1-2.5-1 2.5z" fill="#1565C0"/></svg>"""
+MAT_CLAUDE_SVG = """<svg viewBox="0 0 24 24" width="26" height="26" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="12" r="9.5" fill="#E8F5E9" stroke="#2E7D32" stroke-width="1.6"/><path d="M12 5.5l1.6 4.9 4.9 1.6-4.9 1.6L12 18.5l-1.6-4.9-4.9-1.6 4.9-1.6L12 5.5z" fill="#2E7D32"/></svg>"""
+MAT_OPENAI_SVG = """<svg viewBox="0 0 24 24" width="26" height="26" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="12" r="9.5" fill="#E8F0FE" stroke="#1A73E8" stroke-width="1.6"/><circle cx="12" cy="12" r="3" fill="#1A73E8"/><path d="M12 4.5v3M12 16.5v3M4.5 12h3M16.5 12h3M6.7 6.7l2.1 2.1M15.2 15.2l2.1 2.1M17.3 6.7l-2.1 2.1M8.8 15.2l-2.1 2.1" stroke="#1A73E8" stroke-width="1.5" stroke-linecap="round"/></svg>"""
 
 
 def icon_uri(name: str) -> str:
@@ -1028,15 +1034,286 @@ def build_diagram_6():
     d.render_png(OUT_DIR / "06_shift_left_codemender_cicd.png")
 
 
+# =============================================================================
+# DIAGRAM 7: Multi-Cloud AI Governance with Google Cloud Apigee AI Gateway
+# =============================================================================
+def build_diagram_7():
+    d = GCPDiagram(
+        1340,
+        774,
+        "Multi-Cloud AI Governance with Google Cloud Apigee AI Gateway",
+        "Centralizing Model Armor, Token Quotas, Semantic Caching & Audit Telemetry for AWS, Azure, Anthropic & OpenAI",
+    )
+
+    # -------------------------------------------------------------------------
+    # LEFT COLUMN: Multi-Cloud Consumers (AWS + Azure/On-Prem + Egress Lock)
+    # -------------------------------------------------------------------------
+    d.zone(24, 72, 236, 526, "Multi-Cloud Consumers", "", kind="neutral")
+
+    d.zone(34, 102, 216, 148, "AWS Cloud", "Consumer VPC", kind="amber")
+    d.card(
+        44, 134, 196, 104,
+        "AWS Lambda / ECS Fargate",
+        "App workloads in private VPC",
+        svg_icon=MAT_AWS_SVG,
+        spec="IAM Role / OIDC (No keys)",
+        status="amber",
+    )
+
+    d.zone(34, 262, 216, 150, "Azure / On-Prem", "Enterprise", kind="project")
+    d.card(
+        44, 294, 196, 106,
+        "Azure App Service / AKS",
+        "or Enterprise On-Prem App",
+        svg_icon=MAT_AZURE_SVG,
+        spec="Entra ID / OIDC (No keys)",
+        status="blue",
+    )
+
+    d.zone(34, 426, 216, 160, "Egress Policy Lock", "", kind="danger", dashed=True)
+    d.card(
+        44, 458, 196, 116,
+        "Direct LLM Calls Blocked",
+        "AWS Network FW & Azure FW deny direct AI APIs; zero static keys",
+        icon="net_sec",
+        spec="Egress -> Apigee IP only",
+        status="error",
+    )
+
+    # -------------------------------------------------------------------------
+    # CENTER COLUMN: Google Cloud Governance Plane (Apigee AI Gateway + Security)
+    # -------------------------------------------------------------------------
+    d.gcp_outer_zone(294, 72, 752, 526, "AI Governance Plane (Apigee AI Gateway + Security)")
+
+    # Front Door: Cloud Armor
+    d.zone(310, 110, 196, 206, "Edge Front Door", "", kind="ingress", icon="cloud_armor")
+    d.card(
+        322, 144, 172, 98,
+        "Cloud Armor + ALB",
+        "WAF, DDoS & Edge Rate Limit",
+        icon="cloud_armor",
+        spec="TLS 1.3 | L7 Edge Shield",
+        status="blue",
+    )
+    d.card(
+        322, 252, 172, 52,
+        "Governed Gateway Path",
+        "Single audited AI entry",
+        icon="psc",
+        status="healthy",
+    )
+
+    # Apigee AI Gateway 5-step Proxy Pipeline
+    d.zone(
+        526, 110, 504, 330,
+        "Apigee AI Gateway",
+        "Centralized AI Proxy Pipeline (Steps 1-5)",
+        kind="project",
+        icon="apigee",
+        border_width=2,
+    )
+    d.card(
+        540, 142, 226, 84,
+        "1. Auth & Identity",
+        "VerifyJWT / OIDC / mTLS / WIF",
+        icon="wif",
+        spec="Federates AWS & Entra tokens",
+        status="healthy",
+    )
+    d.card(
+        540, 256, 226, 84,
+        "2. Model Armor (Prompt)",
+        "SanitizeUserPrompt policy",
+        icon="model_armor",
+        spec="Injection, jailbreak & PII/SDP",
+        status="blue",
+    )
+    d.card(
+        790, 142, 226, 84,
+        "3. Token Quota & Cache",
+        "LLMTokenQuota + PromptTokenLimit",
+        icon="quotas",
+        spec="DoW cap + SemanticCache",
+        status="amber",
+    )
+    d.card(
+        790, 256, 226, 84,
+        "4. Multi-Provider Router",
+        "Policy-based routing + failover",
+        icon="cloud_router",
+        spec="Bedrock / OpenAI / Vertex AI",
+        status="blue",
+    )
+    d.card(
+        540, 356, 476, 72,
+        "5. Model Armor — SanitizeModelResponse",
+        "Inspects every multi-cloud LLM reply for data leaks, PII & toxicity (incl. SSE)",
+        icon="model_armor",
+        spec="inspect_and_block = true | Unified egress guard for all LLM providers",
+        status="healthy",
+    )
+
+    # Bottom Observability & Governance Bar inside GCP
+    d.zone(
+        310, 484, 720, 102,
+        "Unified Observability, Audit & AI Governance Telemetry",
+        "",
+        kind="governance",
+        icon="scc",
+    )
+    d.card(
+        322, 513, 168, 64,
+        "Cloud Logging & Audit",
+        "Immutable prompt & token trail",
+        icon="audit_logs",
+        status="normal",
+    )
+    d.card(
+        498, 513, 168, 64,
+        "Cloud Monitoring",
+        "Per-tenant / model token alerts",
+        icon="monitoring",
+        status="amber",
+    )
+    d.card(
+        674, 513, 168, 64,
+        "Security Command Center",
+        "SCC AI Protection findings",
+        icon="scc",
+        status="purple",
+    )
+    d.card(
+        850, 513, 168, 64,
+        "Apigee API Hub",
+        "AI API catalog & token insights",
+        icon="apigee_hub",
+        status="blue",
+    )
+
+    # -------------------------------------------------------------------------
+    # RIGHT COLUMN: Governed LLM Providers + Bypass Blocked
+    # -------------------------------------------------------------------------
+    d.zone(
+        1080, 72, 236, 368,
+        "Governed LLM Providers",
+        "",
+        kind="vpcsc",
+        icon="psc",
+        dashed=True,
+        border_width=2,
+    )
+    d.pill(1134, 97, "Private Connect / TLS 1.3", "blue")
+
+    d.card(
+        1092, 124, 212, 98,
+        "AWS Bedrock / Anthropic",
+        "Claude Sonnet 5.5 (Messages API)",
+        svg_icon=MAT_CLAUDE_SVG,
+        spec="★ Companion Code Sample Path",
+        status="healthy",
+    )
+    d.card(
+        1092, 232, 212, 92,
+        "OpenAI / Azure OpenAI",
+        "GPT & Reasoning APIs",
+        svg_icon=MAT_OPENAI_SVG,
+        spec="Keys isolated in Apigee Vault",
+        status="blue",
+    )
+    d.card(
+        1092, 334, 212, 94,
+        "Google Cloud Vertex AI",
+        "Gemini 4 Hydrogen / 3.8 Flash",
+        icon="vertex_ai",
+        spec="Private Service Connect (PSC)",
+        status="blue",
+    )
+
+    d.zone(1080, 484, 236, 114, "Direct Egress Blocked", "", kind="danger", dashed=True)
+    d.card(
+        1092, 514, 212, 74,
+        "Direct Calls Denied",
+        "No static keys; Apigee NAT only",
+        icon="key_enforce",
+        spec="403 / TCP DROP (No Bypass)",
+        status="error",
+    )
+
+    # -------------------------------------------------------------------------
+    # WIRES (Zero crossings across the entire diagram)
+    # -------------------------------------------------------------------------
+    # Inbound governed requests -> Cloud Armor
+    d.path([(240, 184), (322, 184)], color="#4285F4")
+    d.path([(240, 326), (278, 326), (278, 204), (322, 204)], color="#4285F4")
+
+    # Cloud Armor -> Step 1 -> Step 2 -> Step 3 -> Step 4
+    d.path([(494, 184), (540, 184)], color="#4285F4")
+    d.path([(653, 226), (653, 256)], color="#4285F4")
+    d.path([(766, 298), (778, 298), (778, 184), (790, 184)], color="#4285F4")
+    d.path([(903, 226), (903, 256)], color="#F9AB00")
+
+    # Step 4 -> Multi-Provider Egress Bus (Private Connect / TLS)
+    d.path([(1016, 278), (1092, 278)], color="#4285F4")
+    d.path([(1060, 278), (1060, 173), (1092, 173)], color="#34A853", width=2.2)
+    d.path([(1060, 278), (1060, 381), (1092, 381)], color="#4285F4")
+
+    # Provider Response -> Step 5 (Model Armor SanitizeModelResponse)
+    d.path([(1198, 440), (1198, 463), (880, 463), (880, 428)], color="#34A853")
+    d.pill(970, 452, "LLM Reply -> Response Scan", "green")
+
+    # Step 5 -> Safe Response back to Multi-Cloud Consumers (open corridor below Front Door)
+    d.path([(540, 392), (260, 392)], color="#34A853", width=2.0)
+    d.pill(318, 381, "Governed Safe Response (Audited)", "green")
+
+    # Apigee -> Bottom Observability & Governance Telemetry Bar
+    d.path([(640, 440), (640, 484)], color="#9334E6", dashed=True)
+    d.pill(496, 452, "Token & Audit Telemetry", "purple")
+
+    # Blocked Direct-Egress Bypass Corridor (completely below GCP Governance Plane)
+    d.path([(142, 598), (142, 628), (1198, 628), (1198, 598)], color="#EA4335", dashed=True, start_dot=True)
+    d.pill(446, 617, "DIRECT MODEL CALLS BLOCKED BY EGRESS POLICY — All AI Traffic Must Route via Apigee", "red")
+
+    # Numbered step badges
+    d.step_badge(517, 184, "1", "#34A853")
+    d.step_badge(653, 240, "2", "#1A73E8")
+    d.step_badge(778, 240, "3", "#F9AB00")
+    d.step_badge(1060, 278, "4", "#1A73E8")
+    d.step_badge(880, 463, "5", "#34A853")
+    d.step_badge(1198, 628, "X", "#EA4335")
+
+    d.step_legend(
+        24, 664, 1292,
+        [
+            ("1", "AWS & Azure workloads auth via short-lived OIDC/mTLS tokens (VerifyJWT) behind Cloud Armor L7 WAF & edge rate limits."),
+            ("2", "Model Armor SanitizeUserPrompt blocks prompt injection, jailbreaks & masks PII/SDP before any external LLM sees data."),
+            ("3", "LLMTokenQuota & PromptTokenLimit cap per-tenant Denial-of-Wallet spend while SemanticCache cuts repeat token costs."),
+            ("4", "Multi-Provider Smart Router dispatches via Private Connect/TLS to AWS Bedrock (Claude 5.5), OpenAI, or Vertex AI."),
+            ("5", "Model Armor SanitizeModelResponse scans every provider reply for data leaks & toxicity before returning to consumers."),
+            ("X", "Direct LLM calls are blocked by egress policies & keyless auth; telemetry feeds Logging, Monitoring, SCC & API Hub."),
+        ],
+        cols=2,
+    )
+    d.render_png(OUT_DIR / "07_apigee_multicloud_ai_gateway.png")
+
+
 def main():
+    import sys
+
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     ARTIFACT_DIAGRAMS_DIR.mkdir(parents=True, exist_ok=True)
-    build_diagram_1()
-    build_diagram_2()
-    build_diagram_3()
-    build_diagram_4()
-    build_diagram_5()
-    build_diagram_6()
+
+    builders = {
+        "1": build_diagram_1,
+        "2": build_diagram_2,
+        "3": build_diagram_3,
+        "4": build_diagram_4,
+        "5": build_diagram_5,
+        "6": build_diagram_6,
+        "7": build_diagram_7,
+    }
+    selected = sys.argv[1:] if len(sys.argv) > 1 else list(builders.keys())
+    for key in selected:
+        builders[key]()
 
     for png in sorted(OUT_DIR.glob("*.png")):
         shutil.copy2(png, ARTIFACT_DIAGRAMS_DIR / png.name)

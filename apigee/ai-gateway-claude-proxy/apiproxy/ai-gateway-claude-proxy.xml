@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<APIProxy revision="1" name="ai-gateway-claude-proxy">
+    <DisplayName>Enterprise Multi-Cloud AI Gateway (AWS + Anthropic Claude)</DisplayName>
+    <Description>
+        Governs Anthropic Claude inference traffic originating from AWS workloads
+        (Lambda / ECS / EKS) through Google Cloud Apigee AI Management:
+        OIDC JWT auth, PromptTokenLimit spike arrest, Model Armor input/output
+        sanitization, LLMTokenQuota Denial-of-Wallet caps, opt-in Vertex AI
+        Semantic Cache, and unified Google Cloud Logging.
+    </Description>
+    <ProxyEndpoints>
+        <ProxyEndpoint>default</ProxyEndpoint>
+    </ProxyEndpoints>
+    <TargetEndpoints>
+        <TargetEndpoint>default</TargetEndpoint>
+    </TargetEndpoints>
+    <Policies>
+        <Policy>VJ-VerifyAwsOidcJwt</Policy>
+        <Policy>KVM-GetAiGatewayConfig</Policy>
+        <Policy>EV-ExtractClaudeRequest</Policy>
+        <Policy>PTL-PromptTokenLimit</Policy>
+        <Policy>SUP-SanitizeUserPrompt</Policy>
+        <Policy>RF-ModelArmorBlocked</Policy>
+        <Policy>LTQ-EnforceTokenQuota</Policy>
+        <Policy>SCL-SemanticCacheLookup</Policy>
+        <Policy>AM-PrepareClaudeUpstream</Policy>
+        <Policy>SMR-SanitizeModelResponse</Policy>
+        <Policy>LTQ-CountTokenUsage</Policy>
+        <Policy>SCP-SemanticCachePopulate</Policy>
+        <Policy>ML-CloudLoggingAudit</Policy>
+    </Policies>
+</APIProxy>

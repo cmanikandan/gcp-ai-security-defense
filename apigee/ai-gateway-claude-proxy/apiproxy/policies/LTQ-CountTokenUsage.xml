@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<LLMTokenQuota async="false" continueOnError="true" enabled="true" name="LTQ-CountTokenUsage" type="calendar">
+    <DisplayName>LTQ-CountTokenUsage</DisplayName>
+    <!--
+        Response-flow Counting Half of the Apigee LLMTokenQuota pattern.
+        Extracts Anthropic's reported output_tokens ($.usage.output_tokens)
+        and increments the shared per-tenant daily counter used by
+        LTQ-EnforceTokenQuota on subsequent requests.
+    -->
+    <Allow count="500000"/>
+    <Interval>1</Interval>
+    <TimeUnit>day</TimeUnit>
+    <Identifier ref="telemetry.tenant_id"/>
+    <Distributed>true</Distributed>
+    <Synchronous>true</Synchronous>
+    <StartTime>2026-01-01 00:00:00</StartTime>
+    <LLMTokenUsageSource>{jsonPath('$.usage.output_tokens',response.content,true)}</LLMTokenUsageSource>
+    <LLMModelSource>{jsonPath('$.model',response.content,true)}</LLMModelSource>
+    <CountOnly>true</CountOnly>
+    <SharedName>claude-tenant-token-quota</SharedName>
+</LLMTokenQuota>

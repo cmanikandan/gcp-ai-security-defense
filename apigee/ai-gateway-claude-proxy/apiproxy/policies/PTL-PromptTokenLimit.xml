@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<PromptTokenLimit async="false" continueOnError="false" enabled="true" name="PTL-PromptTokenLimit">
+    <DisplayName>PTL-PromptTokenLimit</DisplayName>
+    <!--
+        Token-aware SpikeArrest for LLM prompts: throttles sudden prompt-stuffing
+        bursts per tenant before requests consume Anthropic Claude tokens.
+        Returns HTTP 429 Too Many Requests when exceeded.
+    -->
+    <UserPromptSource>{jsonPath('$.messages[-1].content',request.content,true)}</UserPromptSource>
+    <Identifier ref="request.header.x-tenant-id"/>
+    <Rate>20000pm</Rate>
+    <UseEffectiveCount>true</UseEffectiveCount>
+</PromptTokenLimit>

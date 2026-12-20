@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<RaiseFault async="false" continueOnError="false" enabled="true" name="RF-ModelArmorBlocked">
+    <DisplayName>RF-ModelArmorBlocked</DisplayName>
+    <!--
+        Returns a deterministic HTTP 403 Forbidden JSON response whenever
+        Model Armor flags prompt injection, jailbreak, PII/SDP leakage,
+        malicious URIs, or RAI/CSAM violations on either request or response.
+    -->
+    <IgnoreUnresolvedVariables>true</IgnoreUnresolvedVariables>
+    <FaultResponse>
+        <Set>
+            <Headers>
+                <Header name="X-Model-Armor-Action">BLOCKED</Header>
+                <Header name="MA-Client-Correlation-Id">{request.header.MA-Client-Correlation-Id}</Header>
+            </Headers>
+            <Payload contentType="application/json">{
+  "error": {
+    "code": "MODEL_ARMOR_BLOCKED",
+    "message": "Request or response blocked by Google Cloud Model Armor policy via Apigee AI Gateway.",
+    "correlation_id": "{request.header.MA-Client-Correlation-Id}",
+    "request_id": "{request.header.X-Request-Id}",
+    "filters": {
+      "prompt_pi_and_jailbreak": "{SanitizeUserPrompt.SUP-SanitizeUserPrompt.piAndJailbreakFilterResult.matchState}",
+      "prompt_sdp": "{SanitizeUserPrompt.SUP-SanitizeUserPrompt.sdpFilterResult.inspectResult.matchState}",
+      "prompt_malicious_uri": "{SanitizeUserPrompt.SUP-SanitizeUserPrompt.maliciousUriFilterResult.matchState}",
+      "response_pi_and_jailbreak": "{SanitizeModelResponse.SMR-SanitizeModelResponse.piAndJailbreakFilterResult.matchState}",
+      "response_sdp": "{SanitizeModelResponse.SMR-SanitizeModelResponse.sdpFilterResult.inspectResult.matchState}"
+    }
+  }
+}</Payload>
+            <StatusCode>403</StatusCode>
+            <ReasonPhrase>Forbidden</ReasonPhrase>
+        </Set>
+    </FaultResponse>
+</RaiseFault>
