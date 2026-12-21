@@ -22,8 +22,11 @@ jobs:
       - name: Run 60-second Local Attack Simulator ($0)
         run: python3 scripts/simulate_ai_attacks.py
 
-      - name: Run 20-case AI Security Red-Team Eval Scorecard ($0)
+      - name: Run 27-case AI Security Red-Team Eval Scorecard ($0)
         run: python3 tests/eval_security_suite.py
+
+      - name: Run Multi-Cloud AWS -> Apigee -> Claude 5.5 Dry-Run ($0)
+        run: python3 app/aws_claude_via_apigee.py --dry-run
 
       - name: Run Automated Unit Tests
         run: pytest -v

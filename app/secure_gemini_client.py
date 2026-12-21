@@ -8,9 +8,9 @@ Notice what is MISSING from this file:
   - ZERO hardcoded secrets
 
 Uses google-genai >= 3.8.0 with the stable v1 Interactions API,
-Gemini 4 Hydrogen (gemini-4-hydrogen), keyless Application Default Credentials
-(Workload Identity), and store=False to opt out of server-side retention for
-sensitive enterprise prompts.
+Gemini Helium (gemini-helium, successor to gemini-4-hydrogen), keyless
+Application Default Credentials (Workload Identity), and store=False to opt
+out of server-side retention for sensitive enterprise prompts.
 """
 
 import os
@@ -19,9 +19,9 @@ from google.api_core.client_options import ClientOptions
 from google.cloud import modelarmor_v1
 
 PROJECT_ID = os.environ["GOOGLE_CLOUD_PROJECT"]
-GEMINI_LOCATION = os.environ.get("GEMINI_LOCATION", "global")  # "global", "us", or "eu"
+GEMINI_LOCATION = os.environ.get("GEMINI_LOCATION", "global")  # "global" or "us" for Helium
 ARMOR_LOCATION = os.environ.get("MODEL_ARMOR_LOCATION", "us-central1")
-MODEL_ID = os.environ.get("APPROVED_MODEL_ID", "gemini-4-hydrogen")
+MODEL_ID = os.environ.get("APPROVED_MODEL_ID", "gemini-helium")
 TEMPLATE_ID = os.environ.get("MODEL_ARMOR_TEMPLATE_ID", "enterprise-ai-guardrail")
 
 # 1. Keyless Gemini Enterprise Agent Platform client (uses Workload Identity / ADC)

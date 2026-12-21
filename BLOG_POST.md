@@ -31,6 +31,7 @@ Between mid-2025 and late 2026, real-world breaches hit every link in the AI sta
 | Late-2026 Threat | Real-World Incident | What Stopped / Stops It |
 | :--- | :--- | :--- |
 | **LLMjacking & "LLM Mixers"** | [GTIG Nov 2026 Tracker](https://cloud.google.com/blog/topics/threat-intelligence/agentic-threat-activity-crosses-a-significant-threshold): **376% surge** in AI credential theft; **Bizarre Bazaar** hit $100K+/day victim bills. | **Layers 1–3:** Ban static keys, keyless WIF, `vertexai.allowedModels`, VPC-SC |
+| **Dormant & Departed-Employee Keys** | Old POC Service Account / API keys **never expire** when HR disables an employee's login; months later, a dormant key wakes up and drains AI quota. | **Layers 1, 3 & 5:** `iam.serviceAccountKeyExpiryHours`, Activity Analyzer purge, VPC-SC, SCC *Dormant SA Action* |
 | **MCP Supply-Chain Rug Pulls** | **`postmark-mcp`** (v1.0.16 silently BCC'd emails), Cursor **`MCPoison`** (`CVE-2025-54136`), **`mcp-remote`** (`CVE-2025-6514`). | **Shift-Left + Layer 4:** CodeMender PR checks, `GOOGLE_MCP_SERVER` Model Armor Floor, Apigee MCP |
 | **Zero-Click Agent & Memory Hijack** | M365 Copilot **`EchoLeak`** (`CVE-2025-32711`), GitHub Copilot RCE (`CVE-2025-53773`), ServiceNow **`PromptJack`** (`CVE-2026-18883` cross-case memory poisoning). | **Layer 4:** Model Armor Floor Settings, `store=False`, deterministic tool checks |
 | **Unhardened DIY AI Proxies** | Wiz *"Off Guard: Breaking LiteLLM"* (`CVE-2026-59822` CISA KEV / `59821` / `35029`); 9.6% of public proxies used default key `sk-1234` or no auth, enabling AWS IMDSv2 IAM theft. | **Step 7 (Optional):** Managed **Apigee AI Gateway** (zero DIY proxy RCE) |
@@ -110,6 +111,9 @@ resource "google_org_policy_policy" "disable_sa_key_creation" {
 
 Next, create one dedicated least-privilege Service Account per app (`roles/aiplatform.user` + `roles/modelarmor.user`) and lock CI/CD **Workload Identity Federation** to your exact repo and branch. Enforce **2-Step Verification (2FA)** on every human user, and restrict any legacy sandbox API key by IP and API.
 
+> [!NOTE]
+> **Watch out for departed-employee & dormant keys:** Banning *new* keys does not delete *old* ones, and disabling an ex-employee's Workspace login does **not** revoke JSON or API keys they downloaded months ago. Run **Policy Intelligence Activity Analyzer** (`serviceAccountKeyLastAuthentication`, check `[7/7]` in `audit_ai_security.sh`) to purge stale keys, use short-lived impersonation tied to Cloud Identity groups so access dies immediately on offboarding, and enforce `constraints/iam.serviceAccountKeyExpiryHours` (`24h`–`168h`) on any temporary sandbox exception folder.
+
 ```hcl
 # Key snippet — keyless GitHub WIF: terraform/02_workload_identity_and_vpcsc.tf
 resource "google_iam_workload_identity_pool_provider" "github_provider" {
@@ -130,7 +134,7 @@ Full Terraform: [`terraform/01_org_policies.tf`](https://github.com/cmanikandan/
 
 ## Step 3 (Layer 2): Allowlist only the models you actually use ($0)
 
-By default, any identity with `roles/aiplatform.user` can call *every* enabled model in Model Garden. Attackers immediately pivot to expensive frontier models like **Gemini 4 Carbon** (`gemini-4-carbon`) or **Gemini 4 Neon** (`gemini-4-neon`) even when your apps only use **Gemini 4 Hydrogen** (`gemini-4-hydrogen`) or **Gemini 3.8 Flash** (`gemini-3.8-flash`).
+By default, any identity with `roles/aiplatform.user` can call *every* enabled model in Model Garden. Attackers immediately pivot to expensive frontier models like **Gemini Carbon** (`gemini-4-carbon`) or **Gemini Neon** (`gemini-4-neon`) even when your apps only need **Gemini Helium** (`gemini-helium`, the faster, token-efficient successor to **Gemini Hydrogen**, `gemini-4-hydrogen`).
 
 Think of **`constraints/vertexai.allowedModels`** like a valet key—any call to an unapproved model fails immediately with `403 ORG_POLICY_VIOLATION`:
 
@@ -143,8 +147,8 @@ resource "google_org_policy_policy" "vertex_allowed_models" {
     rules {
       values {
         allowed_values = [
+          "publishers/google/models/gemini-helium:predict",
           "publishers/google/models/gemini-4-hydrogen:predict",
-          "publishers/google/models/gemini-3.8-flash:predict",
         ]
       }
     }
@@ -222,7 +226,7 @@ resource "google_model_armor_floorsetting" "project_floor" {
 }
 ```
 
-In application code (`google-genai >= 3.8.0`), authenticate keyless (`enterprise=True`), call **Gemini 4 Hydrogen** via the v1 **Interactions API** with `store=False`, and screen inputs and outputs:
+In application code (`google-genai >= 3.8.0`), authenticate keyless (`enterprise=True`), call **Gemini Helium** (`gemini-helium`, successor to `gemini-4-hydrogen`) via the v1 **Interactions API** with `store=False`, and screen inputs and outputs:
 
 ```python
 # Key snippet — full client: app/secure_gemini_client.py
@@ -232,7 +236,7 @@ def ask_enterprise_assistant(user_prompt: str) -> str:
     if not is_safe_prompt(user_prompt)[0]:
         return "Request denied by Model Armor."
     interaction = genai_client.interactions.create(
-        model="gemini-4-hydrogen", input=user_prompt, store=False
+        model="gemini-helium", input=user_prompt, store=False
     )
     return is_safe_response(interaction.output_text or "")[1]
 ```
@@ -246,7 +250,7 @@ Full code & Terraform: [`terraform/03_model_armor_and_monitoring.tf`](https://gi
 Under Google Cloud's [Shared Responsibility](https://docs.cloud.google.com/architecture/framework/security/shared-responsibility-shared-fate) model, Google notifies you of suspected abuse, **but Data Access Audit Logs are off by default and cannot be turned on retroactively**. Turn them on *before* an incident for both `aiplatform.googleapis.com` and `generativelanguage.googleapis.com`, paired with three safety nets:
 
 * **Per-credential spike alerts:** Alert on `serviceruntime.googleapis.com/api/request_count` grouped by `credential_id` across both AI APIs.
-* **Security Command Center (AI Protection):** Available on Standard and Premium tiers, discovers AI models, **Vertex AI Agent Engine / Agent Runtime** workloads, and **MCP servers**, flags **over-privileged agents** and plaintext secrets, runs **Attack Path Simulation**, and feeds findings to Google SecOps and CodeMender.
+* **Security Command Center (AI Protection & Event Threat Detection):** Available on Standard and Premium tiers, discovers AI models, **Vertex AI Agent Engine / Agent Runtime** workloads, and **MCP servers**, flags **over-privileged agents** and plaintext secrets, fires **`Initial Access: Dormant Service Account Action`** when a service account idle for **>180 days** wakes up, runs **Attack Path Simulation**, and feeds findings to Google SecOps and CodeMender.
 * **Sandbox Billing Circuit Breaker:** Route a Cloud Billing Budget (25% / 50% / 100%) via Pub/Sub to a Cloud Run function that disables `aiplatform.googleapis.com` in **dev/sandbox** projects at 100% spend—capping a potential $50,000 leak at $500. *(In production, set `ENVIRONMENT=production` so it only alerts instead of disabling live traffic.)*
 
 ![Catching Low-and-Slow Probing and Stopping 1,000x Spikes Automatically](diagrams/05_detection_and_killswitch.png)
@@ -286,7 +290,7 @@ Full triage script: [`scripts/forensic_triage.sh`](https://github.com/cmanikanda
 
 ## Step 7 (Optional Multi-Cloud Layer): Govern AWS, Azure, Anthropic & OpenAI with Apigee AI Gateway
 
-Most enterprises are multi-cloud: one team runs Gemini 4 on Google Cloud while another runs **AWS Lambda or ECS** calling **Anthropic Claude Sonnet 5.5** (`claude-sonnet-5-5`, listed at $2 / $10 per million tokens, or Bedrock `us.anthropic.claude-sonnet-5-5`) or Azure apps calling OpenAI.
+Most enterprises are multi-cloud: one team runs Gemini Helium on Google Cloud while another runs **AWS Lambda or ECS** calling **Anthropic Claude Sonnet 5.5** (`claude-sonnet-5-5`, listed at $2 / $10 per million tokens, or Bedrock `us.anthropic.claude-sonnet-5-5`) or Azure apps calling OpenAI.
 
 Running an unhardened DIY open-source proxy on a public VM is like building a makeshift wooden tollbooth with an unlocked cash box—as Wiz's September 2026 **LiteLLM** disclosure (`CVE-2026-59822`, `CVE-2026-59821`, `CVE-2026-35029`, 9.6% public instances exposed) proved. **Google Cloud Apigee AI Gateway** gives every cloud one managed customs gate—backed by Cloud Armor, Model Armor, token quotas, opt-in semantic caching, and unified Cloud Logging—while AWS VPC egress rules block direct calls to `api.anthropic.com` so workloads cannot bypass Apigee.
 
@@ -301,7 +305,7 @@ Running an unhardened DIY open-source proxy on a public VM is like building a ma
 | **1. Keyless Auth** | `VerifyJWT` (`VJ-VerifyAwsOidcJwt`) + `KeyValueMapOperations` | Validates short-lived AWS OIDC JWTs; loads encrypted upstream secrets from KVM (zero static keys in AWS code). |
 | **2. Token Burst & Budget** | `PromptTokenLimit` + paired `LLMTokenQuota` (`EnforceOnly` / `CountOnly`) | Blocks prompt-stuffing spikes (`20000pm`) and enforces shared daily tenant caps (`500000/day`, reading `$.usage.output_tokens`) with HTTP `429`. |
 | **3. Prompt & Output Shield** | `SanitizeUserPrompt` + `SanitizeModelResponse` (`RF-ModelArmorBlocked`) | Runs Model Armor on `$.messages[-1].content` and `$.content[0].text` (add `<ContinuousScan>` for SSE streaming) before tokens or PII leak. |
-| **4. Cache, Routing & Failover** | `SemanticCacheLookup`/`Populate`, `AssignMessage`, `DefaultFaultRule` | Optional Vertex AI Vector Search caching (`>= 0.95`); injects `anthropic-version: 2026-10-21` to Bedrock/Anthropic with automatic failover to **Vertex AI `gemini-4-hydrogen`**. |
+| **4. Cache, Routing & Failover** | `SemanticCacheLookup`/`Populate`, `AssignMessage`, `DefaultFaultRule` | Optional Vertex AI Vector Search caching (`>= 0.95`); injects `anthropic-version: 2026-10-21` to Bedrock/Anthropic with automatic failover to **Vertex AI `gemini-helium`**. |
 | **5. Audit & MCP Governance** | `MessageLogging` (`PostClientFlow`) + **Apigee MCP** & **API Hub** | Logs token/FinOps metadata (never raw PII) to Cloud Logging; adds native MCP (`2026-07-28` / `2025-11-25`) governance via `OAuthV2` & `ParsePayload` synced to Agent Registry. |
 
 > [!WARNING]
@@ -367,13 +371,13 @@ You do not need paid cloud infrastructure to test every defense or audit an exis
 
 ```bash
 git clone https://github.com/cmanikandan/gcp-ai-security-defense.git && cd gcp-ai-security-defense
-python3 scripts/simulate_ai_attacks.py          # 11 threats + 2 benign controls ($0)
+python3 scripts/simulate_ai_attacks.py          # 13 threats + 2 benign controls ($0)
 python3 app/aws_claude_via_apigee.py --dry-run  # AWS -> Apigee -> Claude 5.5 offline dry-run ($0)
-python3 tests/eval_security_suite.py            # 25-case evals: 19/19 stopped (100%), 0/6 FP (0%)
-pytest -v                                       # 17 unit tests (Model Armor, Apigee XML, circuit breaker)
+python3 tests/eval_security_suite.py            # 27-case evals: 21/21 stopped (100%), 0/6 FP (0%)
+pytest -v                                       # 18 unit tests (Model Armor, dormant keys, Apigee XML, breaker)
 ```
 
-* **Audit any live GCP project (read-only, $0):** Run `./scripts/audit_ai_security.sh <PROJECT_ID>` in Cloud Shell to flag static SA keys, default SA `roles/editor`, unrestricted API keys, missing `vertexai.allowedModels`, disabled Vertex AI audit logs, and missing Model Armor floors (`aiPlatformFloorSetting` + `googleMcpServerFloorSetting`).
+* **Audit any live GCP project (read-only, $0):** Run `./scripts/audit_ai_security.sh <PROJECT_ID>` in Cloud Shell to run all 7 checks—flagging static SA keys, default SA `roles/editor`, unrestricted API keys, missing `vertexai.allowedModels`, disabled dual-API audit logs, missing Model Armor floors (`aiPlatformFloorSetting` + `googleMcpServerFloorSetting`), and dormant/departed-employee keys via Policy Intelligence Activity Analyzer.
 * **Clean sandbox teardown:** Run `./scripts/uninstall_gcp.sh --dry-run <SANDBOX_PROJECT_ID>` (then `--execute`) to drop sandbox POC charges back to $0 while preserving org-level baseline policies.
 
 ### Approximate monthly cost (excluding model inference)
@@ -396,15 +400,15 @@ Most preventative controls cost **$0**. Approximate US list-price estimates for 
 
 Pick the path matching your top priority—every layer works independently:
 
-* **Fastest $0 win against LLMjacking:** Run `scripts/audit_ai_security.sh`, ban static SA keys (Layer 1), allowlist `gemini-4-hydrogen` / `gemini-3.8-flash` (Layer 2), and turn on dual-API Data Access Audit Logs (Layer 5).
+* **Fastest $0 win against LLMjacking:** Run `scripts/audit_ai_security.sh`, ban static SA keys (Layer 1), purge dormant/offboarded keys via Activity Analyzer, allowlist `gemini-helium` / `gemini-4-hydrogen` (Layer 2), and turn on dual-API Data Access Audit Logs (Layer 5).
 * **Shipping customer-facing agents or MCP tools:** Enable Model Armor Floor Settings (`aiPlatformFloorSetting` + `googleMcpServerFloorSetting`), `store=False`, and CodeMender PR checks (Shift-Left + Layer 4).
 * **Governing AWS/Azure + Claude/OpenAI:** Enable the optional **Step 7 Apigee AI Gateway** module (`enable_apigee_ai_gateway = true`) and block direct AWS egress to public LLM endpoints.
 
 ### Helpful links and official documentation
 
-* **Companion repo & Gemini 4:** [cmanikandan/gcp-ai-security-defense](https://github.com/cmanikandan/gcp-ai-security-defense) · [Get started with Gemini 4](https://docs.cloud.google.com/gemini/platform/models/start/get-started-with-gemini-4) · [Google Cloud Pricing Calculator](https://cloud.google.com/products/calculator)
+* **Companion repo & Gemini models:** [cmanikandan/gcp-ai-security-defense](https://github.com/cmanikandan/gcp-ai-security-defense) · [Gemini Helium Developer Guide](https://docs.cloud.google.com/gemini/platform/models/guides/gemini-helium) · [Get started with Gemini 4](https://docs.cloud.google.com/gemini/platform/models/start/get-started-with-gemini-4) · [Google Cloud Pricing Calculator](https://cloud.google.com/products/calculator)
 * **Shift-Left & Runtime Shields:** [CodeMender CI/CD](https://docs.cloud.google.com/gemini-enterprise-agent-platform/agents/codemender/integrate-with-cicd) · [Vuln Management with AI (CodeMender & Wiz)](https://docs.cloud.google.com/docs/security/vuln-management-ai) · [Model Armor Floor Settings](https://docs.cloud.google.com/model-armor/configure-floor-settings) · [SCC AI Protection](https://docs.cloud.google.com/security-command-center/docs/ai-protection-overview)
-* **Identity, Models, Network & Audit:** [SA Org Policies](https://docs.cloud.google.com/organization-policy/restrict-service-accounts) · [Model Access (`vertexai.allowedModels`)](https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/control-model-access) · [VPC Service Controls](https://docs.cloud.google.com/vpc-service-controls/docs/overview) · [Vertex AI Audit Logs](https://docs.cloud.google.com/vertex-ai/docs/general/audit-logging) · [Metrics Explorer](https://docs.cloud.google.com/apis/docs/monitoring) · [Billing Budget Pub/Sub](https://docs.cloud.google.com/billing/docs/how-to/budgets-programmatic-notifications) · [Shared Responsibility](https://docs.cloud.google.com/architecture/framework/security/shared-responsibility-shared-fate)
+* **Identity, Models, Network & Audit:** [SA Org Policies & Key Expiry](https://docs.cloud.google.com/organization-policy/restrict-service-accounts) · [Activity Analyzer (Dormant Keys)](https://docs.cloud.google.com/policy-intelligence/docs/activity-analyzer-service-account-authentication) · [SCC Dormant SA Action](https://docs.cloud.google.com/security-command-center/docs/findings/threats/dormant-service-account-used-in-action) · [Model Access (`vertexai.allowedModels`)](https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/control-model-access) · [VPC Service Controls](https://docs.cloud.google.com/vpc-service-controls/docs/overview) · [Vertex AI Audit Logs](https://docs.cloud.google.com/vertex-ai/docs/general/audit-logging) · [Metrics Explorer](https://docs.cloud.google.com/apis/docs/monitoring) · [Billing Budget Pub/Sub](https://docs.cloud.google.com/billing/docs/how-to/budgets-programmatic-notifications) · [Shared Responsibility](https://docs.cloud.google.com/architecture/framework/security/shared-responsibility-shared-fate)
 * **Apigee Multi-Cloud AI Gateway:** [AI Capabilities](https://docs.cloud.google.com/apigee/docs/api-platform/get-started/ai-capabilities) · [Build an AI Gateway](https://docs.cloud.google.com/apigee/docs/api-platform/fundamentals/build-ai-gateway) · [Model Armor + Apigee](https://docs.cloud.google.com/model-armor/model-armor-apigee-integration) · [LLM Token Policies](https://docs.cloud.google.com/apigee/docs/api-platform/tutorials/using-ai-token-policies) · [Semantic Caching](https://docs.cloud.google.com/apigee/docs/api-platform/tutorials/using-semantic-caching-policies) · [Apigee MCP Overview](https://docs.cloud.google.com/apigee/docs/api-platform/apigee-mcp/apigee-mcp-overview)
 * **Threat Intelligence & Standards:** [GTIG AI Threat Tracker (Nov 2026)](https://cloud.google.com/blog/topics/threat-intelligence/agentic-threat-activity-crosses-a-significant-threshold) · [OWASP Top 10 for Agentic Applications (2026)](https://genai.owasp.org/resource/owasp-top-10-for-agentic-applications-for-2026/)
 

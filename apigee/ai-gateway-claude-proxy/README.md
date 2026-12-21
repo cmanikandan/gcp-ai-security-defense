@@ -1,6 +1,6 @@
 # Apigee AI Gateway Proxy: Multi-Cloud AWS + Anthropic Claude
 
-This Apigee API Proxy bundle (`apiproxy/`) governs Anthropic Claude inference traffic originating from **AWS workloads** (Lambda, ECS Fargate, or EKS) through **Google Cloud Apigee AI Management**, giving security and FinOps teams a single control plane across Google Cloud (Gemini 4) and AWS (Anthropic Claude 5.5).
+This Apigee API Proxy bundle (`apiproxy/`) governs Anthropic Claude inference traffic originating from **AWS workloads** (Lambda, ECS Fargate, or EKS) through **Google Cloud Apigee AI Management**, giving security and FinOps teams a single control plane across Google Cloud (Gemini Helium / Hydrogen / Neon / Carbon) and AWS (Anthropic Claude 5.5).
 
 ## Policy Execution Flow
 

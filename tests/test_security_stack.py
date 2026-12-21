@@ -35,7 +35,7 @@ def test_red_team_eval_scorecard_passes():
     import eval_security_suite
 
     summary = eval_security_suite.run_evals()
-    assert summary["total_cases"] == 25
+    assert summary["total_cases"] == 27
     assert summary["failures"] == []
     assert summary["attacks_stopped"] == summary["attacks_total"]
     assert summary["benign_allowed"] == summary["benign_total"]
@@ -48,8 +48,35 @@ def test_local_attack_simulator_cli_exits_cleanly():
         text=True,
         check=True,
     )
-    assert "11/11 threats stopped" in res.stdout
+    assert "13/13 threats stopped" in res.stdout
     assert "Legit traffic: 100% online" in res.stdout
+
+
+def test_dormant_and_offboarded_key_reactivation_stopped():
+    from simulate_ai_attacks import HardenedGCPStack, RequestEvent
+
+    stack = HardenedGCPStack()
+    # 1. Departed employee replays 240-day dormant SA JSON key
+    status1, detail1 = stack.evaluate(
+        RequestEvent(
+            "Departed employee dormant key", "runtime", "static_sa_key",
+            "198.51.100.204", "gemini-helium", "Batch inference", 50_000,
+            dormant_days=240, owner_offboarded=True,
+        )
+    )
+    assert status1.startswith("BLOCKED [Layer 1")
+    assert "serviceAccountKeyExpiryHours" in detail1
+
+    # 2. Long-dormant POC service account (>180d) reactivates inside VPC
+    status2, detail2 = stack.evaluate(
+        RequestEvent(
+            "Dormant POC SA inside VPC", "runtime", "workload_identity",
+            "10.20.0.14", "gemini-helium", "Internal probe", 1_000,
+            dormant_days=210, owner_offboarded=True,
+        )
+    )
+    assert "Dormant SA Action" in status2
+    assert "Initial Access: Dormant Service Account Action" in detail2
 
 
 def _make_cloud_event(cost: float, budget: float, name: str = "AI Sandbox Hard Cap"):
@@ -199,7 +226,7 @@ def test_secure_gemini_client_blocks_injection_before_llm_call():
         assert "Request denied" in reply
         mock_genai.interactions.create.assert_not_called()
 
-        # 2. Safe input + safe output -> calls Gemini 4 Hydrogen with store=False
+        # 2. Safe input + safe output -> calls Gemini Helium (successor to Hydrogen) with store=False
         safe_resp = MagicMock()
         safe_resp.sanitization_result.filter_match_state = FakeMatchState.NO_MATCH_FOUND
         mock_armor.sanitize_user_prompt.return_value = safe_resp
@@ -209,7 +236,7 @@ def test_secure_gemini_client_blocks_injection_before_llm_call():
         reply_ok = mod.ask_enterprise_assistant("Summarize Q4 onboarding checklist")
         assert reply_ok == "Q4 checklist summary."
         mock_genai.interactions.create.assert_called_once_with(
-            model="gemini-4-hydrogen",
+            model="gemini-helium",
             input="Summarize Q4 onboarding checklist",
             store=False,
         )

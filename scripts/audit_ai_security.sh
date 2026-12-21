@@ -20,7 +20,7 @@ echo " Project: $PROJECT_ID"
 echo "=================================================================="
 
 echo ""
-echo "[1/6] Checking for long-lived user-managed Service Account keys..."
+echo "[1/7] Checking for long-lived user-managed Service Account keys..."
 SA_LIST=$(gcloud iam service-accounts list --project="$PROJECT_ID" --format="value(email)" 2>/dev/null || true)
 KEY_COUNT=0
 for SA in $SA_LIST; do
@@ -39,26 +39,26 @@ if [[ "$KEY_COUNT" -eq 0 ]]; then
 fi
 
 echo ""
-echo "[2/6] Checking for over-privileged roles on default Service Accounts..."
+echo "[2/7] Checking for over-privileged roles on default Service Accounts..."
 gcloud projects get-iam-policy "$PROJECT_ID" \
   --flatten="bindings[].members" \
   --filter="bindings.members:compute@developer.gserviceaccount.com OR bindings.members:appspot.gserviceaccount.com" \
   --format="table(bindings.role,bindings.members)" 2>/dev/null || true
 
 echo ""
-echo "[3/6] Checking API keys and whether they are unrestricted or bound to Gemini..."
+echo "[3/7] Checking API keys and whether they are unrestricted or bound to Gemini..."
 gcloud services api-keys list \
   --project="$PROJECT_ID" \
   --format="table(uid,displayName,restrictions.apiTargets.service,restrictions.serverKeyRestrictions.allowedIps)" 2>/dev/null || true
 
 echo ""
-echo "[4/6] Checking whether Vertex AI Model Allowlist (vertexai.allowedModels) is set..."
+echo "[4/7] Checking whether Vertex AI Model Allowlist (vertexai.allowedModels) is set..."
 gcloud org-policies describe vertexai.allowedModels \
   --project="$PROJECT_ID" --effective 2>/dev/null || \
   echo "  [WARN] No effective vertexai.allowedModels policy found (all Model Garden models callable!)."
 
 echo ""
-echo "[5/6] Checking whether Data Access Audit Logs are enabled for Vertex AI & Gemini API..."
+echo "[5/7] Checking whether Data Access Audit Logs are enabled for Vertex AI & Gemini API..."
 gcloud projects get-iam-policy "$PROJECT_ID" --format=json 2>/dev/null | \
   python3 -c '
 import json, sys
@@ -74,11 +74,19 @@ else:
 '
 
 echo ""
-echo "[6/6] Checking project-level Model Armor Floor Settings (Vertex AI + Google MCP Server)..."
+echo "[6/7] Checking project-level Model Armor Floor Settings (Vertex AI + Google MCP Server)..."
 gcloud model-armor floorsettings describe \
   --full-uri="projects/${PROJECT_ID}/locations/global/floorSetting" \
   --format="yaml(enableFloorSettingEnforcement,integratedServices,aiPlatformFloorSetting,googleMcpServerFloorSetting)" 2>/dev/null || \
   echo "  [WARN] Model Armor floor settings not configured on this project."
+
+echo ""
+echo "[7/7] Checking for dormant / departed-employee Service Account keys (Activity Analyzer)..."
+gcloud policy-intelligence query-activity \
+  --activity-type=serviceAccountKeyLastAuthentication \
+  --project="$PROJECT_ID" \
+  --format="table(fullResourceName,activity.lastAuthenticatedTime)" 2>/dev/null || \
+  echo "  [INFO] Enable policyanalyzer.googleapis.com (roles/policyanalyzer.activityAnalysisViewer) to spot dormant keys (>90d/180d idle) and purge keys created by departed employees."
 
 echo ""
 echo "=================================================================="

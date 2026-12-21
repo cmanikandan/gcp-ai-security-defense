@@ -84,8 +84,9 @@ resource "google_org_policy_policy" "block_raw_gemini_api" {
 }
 
 # 7. Layer 2: Allowlist ONLY the exact Gemini models your teams approved.
-#    Even if a credential leaks, attackers cannot invoke unapproved frontier
-#    models (such as gemini-4-carbon or gemini-4-neon) for distillation/resale.
+#    Gemini Helium (gemini-helium) succeeds Gemini Hydrogen (gemini-4-hydrogen)
+#    for fast high-volume workloads. Even if a credential leaks, attackers cannot
+#    invoke unapproved frontier models (gemini-4-neon or gemini-4-carbon).
 resource "google_org_policy_policy" "vertex_allowed_models" {
   name   = "folders/${var.ai_folder_id}/policies/vertexai.allowedModels"
   parent = "folders/${var.ai_folder_id}"
@@ -94,8 +95,8 @@ resource "google_org_policy_policy" "vertex_allowed_models" {
     rules {
       values {
         allowed_values = [
+          "publishers/google/models/gemini-helium:predict",
           "publishers/google/models/gemini-4-hydrogen:predict",
-          "publishers/google/models/gemini-3.8-flash:predict",
         ]
       }
     }
