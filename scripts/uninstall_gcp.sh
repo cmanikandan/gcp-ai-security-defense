@@ -70,8 +70,10 @@ run_cmd() {
   fi
 }
 
+MODE_UPPER=$(printf '%s' "$MODE" | tr '[:lower:]' '[:upper:]')
+
 echo "=================================================================="
-echo " Google Cloud AI Security POC — Safe Uninstall (${MODE^^})"
+echo " Google Cloud AI Security POC — Safe Uninstall (${MODE_UPPER})"
 echo " Target Project : $PROJECT_ID"
 echo " Region         : $REGION"
 echo "=================================================================="
