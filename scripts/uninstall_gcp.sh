@@ -90,10 +90,12 @@ run_cmd gcloud pubsub topics delete ai-billing-killswitch-events \
 
 echo ""
 echo "[3/6] Disabling project Model Armor Floor Settings & deleting POC template..."
-run_cmd gcloud model-armor floorsettings update \
+run_cmd env CLOUDSDK_API_ENDPOINT_OVERRIDES_MODELARMOR="https://modelarmor.googleapis.com/" \
+  gcloud model-armor floorsettings update \
   --full-uri="projects/${PROJECT_ID}/locations/global/floorSetting" \
-  --no-enable-floor-setting-enforcement
-run_cmd gcloud model-armor templates delete enterprise-ai-guardrail \
+  --enable-floor-setting-enforcement=false
+run_cmd env CLOUDSDK_API_ENDPOINT_OVERRIDES_MODELARMOR="https://modelarmor.${REGION}.rep.googleapis.com/" \
+  gcloud model-armor templates delete enterprise-ai-guardrail \
   --location="$REGION" --project="$PROJECT_ID" --quiet
 
 echo ""

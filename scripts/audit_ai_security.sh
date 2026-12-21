@@ -75,7 +75,8 @@ else:
 
 echo ""
 echo "[6/7] Checking project-level Model Armor Floor Settings (Vertex AI + Google MCP Server)..."
-gcloud model-armor floorsettings describe \
+CLOUDSDK_API_ENDPOINT_OVERRIDES_MODELARMOR="https://modelarmor.googleapis.com/" \
+  gcloud model-armor floorsettings describe \
   --full-uri="projects/${PROJECT_ID}/locations/global/floorSetting" \
   --format="yaml(enableFloorSettingEnforcement,integratedServices,aiPlatformFloorSetting,googleMcpServerFloorSetting)" 2>/dev/null || \
   echo "  [WARN] Model Armor floor settings not configured on this project."
