@@ -14,6 +14,7 @@ out of server-side retention for sensitive enterprise prompts.
 """
 
 import os
+import re
 from google import genai
 from google.api_core.client_options import ClientOptions
 from google.cloud import modelarmor_v1
@@ -44,7 +45,7 @@ TEMPLATE_NAME = (
 
 
 def is_safe_prompt(user_prompt: str) -> tuple[bool, str]:
-    """Screen untrusted user input BEFORE it ever reaches Gemini 4."""
+    """Screen untrusted user input BEFORE it ever reaches Gemini."""
     req = modelarmor_v1.SanitizeUserPromptRequest(
         name=TEMPLATE_NAME,
         user_prompt_data=modelarmor_v1.DataItem(text=user_prompt),
@@ -56,7 +57,7 @@ def is_safe_prompt(user_prompt: str) -> tuple[bool, str]:
         triggered = [
             name
             for name, detail in result.filter_results.items()
-            if "MATCH_FOUND" in str(detail)
+            if re.search(r"\bMATCH_FOUND\b", str(detail))
         ]
         return False, f"Blocked by Model Armor input filters: {', '.join(triggered)}"
     return True, "OK"
@@ -77,7 +78,7 @@ def is_safe_response(model_text: str) -> tuple[bool, str]:
 
 
 def ask_enterprise_assistant(user_prompt: str) -> str:
-    """End-to-end hardened inference: Input Guard -> Gemini 4 -> Output Guard."""
+    """End-to-end hardened inference: Input Guard -> Gemini -> Output Guard."""
     ok, reason = is_safe_prompt(user_prompt)
     if not ok:
         return f"Request denied. ({reason})"
