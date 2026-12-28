@@ -59,14 +59,14 @@ Most enterprise AI incidents start with a forgotten dev/sandbox key, an over-pri
 
 Instead of waiting for runtime alerts, `.github/workflows/codemender-pr-guard.yml` authenticates via keyless WIF and runs **Google Cloud CodeMender** (`cm find --diff` → `cm verify` in an isolated sandbox → `cm fix`) on Pull Requests to catch hardcoded keys, unsafe shell execution inside agent tools, and poisoned MCP changes before merge—while live runtime findings loop back into code patches.
 
-### 3. Optional Multi-Cloud AI Governance (Apigee AI Gateway for AWS / Azure / Claude / OpenAI)
+### 3. Optional Multi-Cloud & Direct-API Governance (Apigee AI Gateway for Direct Claude / OpenAI + AWS / Azure)
 
-![Multi-Cloud AI Governance with Google Cloud Apigee AI Gateway](diagrams/07_apigee_multicloud_ai_gateway.png)
+![Multi-Cloud & Direct-API AI Governance with Google Cloud Apigee AI Gateway](diagrams/07_apigee_multicloud_ai_gateway.png)
 
-If your teams run workloads on **AWS** (Lambda/ECS) or **Azure** calling **Anthropic Claude** or **OpenAI**, you can centralize security and FinOps through **Google Cloud Apigee AI Gateway** (disabled by default via `enable_apigee_ai_gateway = false`):
+You do **not** need AWS Bedrock or Azure OpenAI to benefit from this layer. Whether apps call **Anthropic (`api.anthropic.com`) or OpenAI (`api.openai.com`) directly** from on-prem, SaaS, or GCP—*or* run on **AWS** (Lambda/ECS) or **Azure**—you can centralize security and FinOps through **Google Cloud Apigee AI Gateway** (disabled by default via `enable_apigee_ai_gateway = false`):
 
-- **AWS → Apigee → Claude 5.5 flow:** AWS workloads present short-lived OIDC JWTs (`VerifyJWT`, zero static keys in app code), pass through `PromptTokenLimit`, `SanitizeUserPrompt` (Model Armor), `LLMTokenQuota` (HTTP `429`), opt-in tenant-isolated `SemanticCacheLookup` (`X-Cache-Eligible: true` only—never cache PII across tenants), and `SanitizeModelResponse`, with unified Cloud Logging and optional failover to Vertex AI `gemini-helium`.
-- **Bypass prevention:** Lock AWS VPC egress / NAT policies to block direct calls to `api.anthropic.com` or public LLM endpoints so all traffic routes through Apigee.
+- **Direct-API & AWS → Apigee → Claude 5.5 flow:** Callers present short-lived OIDC JWTs (`VerifyJWT`, zero raw `sk-ant-` or `sk-` keys in app code), pass through `RF-ModelNotAllowed`, JWT-bound `PromptTokenLimit` & `LLMTokenQuota` (`429`), fail-closed `SanitizeUserPrompt` (`$.messages[*]`) & `SanitizeModelResponse`, and opt-in tenant-isolated `SemanticCacheLookup`, with unified Cloud Logging, Apigee API Hub dashboards, and optional failover to Vertex AI `gemini-helium`.
+- **Bypass prevention:** Lock corporate/VPC egress policies to block direct calls to `api.anthropic.com` and `api.openai.com` so all traffic routes through Apigee (which holds a single centrally rotated key in encrypted KVM).
 
 ---
 

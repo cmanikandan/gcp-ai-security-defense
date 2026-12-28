@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Medium Copy-Paste Ready — Securing Enterprise AI on Google Cloud</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Georgia, serif;
+      line-height: 1.65;
+      color: #242424;
+      background: #fafafa;
+      margin: 0;
+      padding: 0 16px 80px;
+    }
+    .helper-bar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: #1a73e8;
+      color: #ffffff;
+      padding: 12px 20px;
+      margin: 0 -16px 28px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 14px;
+      user-select: none;
+      -webkit-user-select: none;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+    }
+    .helper-bar button {
+      background: #ffffff;
+      color: #1a73e8;
+      border: none;
+      border-radius: 6px;
+      padding: 8px 16px;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .helper-bar button:hover {
+      background: #e8f0fe;
+    }
+    article {
+      max-width: 740px;
+      margin: 0 auto;
+      background: #ffffff;
+      padding: 40px 44px;
+      border-radius: 8px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+    }
+    h1 { font-size: 2.1em; line-height: 1.2; margin-bottom: 0.3em; }
+    h2 { font-size: 1.5em; margin-top: 1.8em; }
+    h3 { font-size: 1.15em; color: #555; font-weight: 400; margin-top: 0; }
+    blockquote {
+      border-left: 4px solid #1a73e8;
+      margin: 1.4em 0;
+      padding: 8px 18px;
+      background: #f8f9fa;
+      color: #333;
+    }
+    pre {
+      background: #f4f6f8;
+      padding: 14px 16px;
+      border-radius: 6px;
+      overflow-x: auto;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.9em;
+    }
+    figure {
+      margin: 24px 0;
+      text-align: center;
+    }
+    figcaption {
+      font-size: 13px;
+      color: #666;
+      font-style: italic;
+      margin-top: 8px;
+    }
+    hr {
+      border: 0;
+      border-top: 1px solid #e5e5e5;
+      margin: 28px 0;
+    }
+    a { color: #1a73e8; }
+  </style>
+</head>
+<body>
+  <div class="helper-bar">
+    <span><strong>Medium Copy-Paste Helper:</strong> Click the button (or press Cmd+A then Cmd+C), then paste (Cmd+V) into a blank Medium draft. All headings, links, quotes, code blocks &amp; all 7 diagrams import automatically.</span>
+    <button id="copyBtn" onclick="copyForMedium()">Copy Formatted Article + 7 Diagrams</button>
+  </div>
+
+  <article id="article-content">
+<h1>How to Stop LLMjacking, Prompt Injection, and 1,000x AI Billing Spikes on Google Cloud</h1>
+<h3>A plain-English Shift-Left, Shift-Right, and Multi-Cloud security guide for engineering leaders and developers</h3>
+<p><strong>By Mani Chandrasekaran</strong>, Principal Architect, Google Cloud</p>
+<blockquote><p><strong>Disclaimer (Unofficial Personal Advice):</strong> This article and its companion repository (<a href="https://github.com/cmanikandan/gcp-ai-security-defense">cmanikandan/gcp-ai-security-defense</a>) reflect my <strong>personal views and architectural advice</strong> and should be treated as <strong>unofficial</strong> — not official Google or Google Cloud guidance or turn-key production code. Cloud capabilities, models, quotas, and pricing change quickly, and <strong>your mileage will vary</strong>. Always verify against the <a href="https://cloud.google.com/docs">official Google Cloud documentation</a>, and for production architectures or compliance rollouts, <strong>engage directly with Google Cloud or an official Google Cloud Partner</strong>.</p></blockquote>
+<hr />
+<p>Enterprise AI bills are spiking <strong>1,000x</strong> overnight — and almost every incident I review starts with a forgotten test key, not a movie-style zero-day hack.</p>
+<p>A developer downloads a long-lived key in a sandbox project. Months later — sometimes long after that employee has left the company — the key leaks into Git, a log trace, or a public repo. Automated bots find it within minutes, probe it quietly, and then unleash underground reselling proxies against expensive frontier models your company never approved.</p>
+<p>The good news: <strong>most preventative controls in Google Cloud cost $0</strong>, and you do not have to rebuild everything at once.</p>
+<blockquote><p><strong>30-Second Executive Summary (For CXOs, CISOs &amp; Engineering Leaders)</strong><br><br><strong>The risk:</strong> Stolen dev keys, dormant ex-employee credentials, exposed AI proxies, and unguarded MCP servers are driving $100K+/day AI billing spikes and silent data leaks.<br><br><strong>The cost:</strong> Core identity, model allowlist, and network perimeter controls are <strong>$0</strong>. A full Shift-Left + 5-layer runtime stack runs <strong>~$20–$85/month</strong> for a small team (~1M prompts), excluding model inference itself.<br><br><strong>The rollout:</strong> Every layer below is <strong>modular</strong>. Start with one $0 quick win this week, or combine all seven layers across <strong>Google Cloud, AWS, and Azure</strong>.</p></blockquote>
+<hr />
+<h2>Why Companies Are Still Getting Breached in Late 2026</h2>
+<p>Two everyday ideas explain the entire architecture:</p>
+<ul>
+<li><strong>Shift-Left vs. Shift-Right:</strong> Think of flying. <strong>Shift-Left</strong> is checking your suitcase at home before you leave (catching hardcoded keys and unsafe AI code before it merges). <strong>Shift-Right</strong> is airport security and the locked cockpit door (live cloud guardrails that stop external attackers and poisoned files in production).</li>
+<li><strong>LLMjacking:</strong> Think of someone stealing your food-delivery password to run a catering business on your credit card. Attackers hunt <strong>dev and sandbox projects</strong> — where default accounts often have full <code>Editor</code> access, permanent keys, and no spend limits — to resell your AI quota, copy frontier models, or power automated hacking agents.</li>
+</ul>
+<figure><img src="https://raw.githubusercontent.com/cmanikandan/gcp-ai-security-defense/main/diagrams/01_llmjacking_attack_chain.png" alt="Figure 1. Typical enterprise LLMjacking chain: leaked dev key, quiet probing, 1,000x billing spike, and automated API restrictions." style="max-width:100%;height:auto;border:1px solid #e0e0e0;border-radius:6px;" /><figcaption>Figure 1. Typical enterprise LLMjacking chain: leaked dev key, quiet probing, 1,000x billing spike, and automated API restrictions.</figcaption></figure>
+<p>Across 2025 and 2026, real-world breaches hit every layer of the AI stack — not just leaked keys:</p>
+<ul>
+<li><strong>LLMjacking &amp; &quot;LLM Mixers&quot; (2026):</strong> Google Threat Intelligence Group&#x27;s November 2026 tracker reported a <strong>376% surge</strong> in AI-targeted credential theft, with campaigns like <em>Bizarre Bazaar</em> hitting <strong>$100K+/day</strong> victim bills and breaches like <em>Fireworks AI</em> targeting R&amp;D/dev machines to harvest inference tokens. <strong>Stopped by Layers 1–3</strong> (banning static keys, model allowlists, network perimeter).</li>
+<li><strong>Dormant &amp; Departed-Employee Keys (Hoarded &amp; Resold):</strong> Old proof-of-concept keys <strong>never expire</strong> when HR disables a departing employee&#x27;s corporate login. Threat actors increasingly <strong>hoard stolen or dormant keys quietly for months</strong> and resell them to other bad actors who need cheap AI quota. <strong>Stopped by Layers 1, 3 &amp; 5</strong> (key expiry, dormant-key audits, network perimeter, and Security Command Center dormant-account alerts).</li>
+<li><strong>MCP Server Breaches &amp; Supply-Chain Rug Pulls (Dec 2026):</strong> In December 2026, an attacker entered <em>PostHog Cloud</em> (<code>PSA-2026-00003</code>) via its MCP server and stole <strong>329 third-party AI keys</strong> that users had pasted into plaintext prompts and traces. Earlier incidents — <code>postmark-mcp</code> silently BCC&#x27;ing emails, Cursor <code>MCPoison</code> (<code>CVE-2025-54136</code>), and <code>mcp-remote</code> (<code>CVE-2025-6514</code>) — showed how easily poisoned tools turn into breaches. <strong>Stopped by Shift-Left + Layer 4</strong> (CodeMender PR checks, MCP Floor Settings, DLP secret redaction, and <code>store=False</code>).</li>
+<li><strong>Zero-Click Prompt Injection &amp; Memory Poisoning:</strong> Hidden text inside everyday emails or PDFs hijacked enterprise agents in Microsoft 365 Copilot (<code>EchoLeak</code>, <code>CVE-2025-32711</code>), GitHub Copilot (<code>CVE-2025-53773</code>), and ServiceNow (<code>PromptJack</code>, <code>CVE-2026-18883</code>), while <code>CometJacking</code> and <code>HashJack</code> hid injections in URL fragments (<code>#...</code>) past traditional firewalls. <strong>Stopped by Layer 4</strong> (Model Armor prompt/URL/output scanning + stateless turns).</li>
+<li><strong>Unhardened DIY AI Proxies:</strong> Wiz&#x27;s September 2026 <em>LiteLLM</em> research (<code>CVE-2026-59822</code>, <code>59821</code>, <code>35029</code>) found <strong>9.6% of public self-hosted AI proxies</strong> exposed with default keys (<code>sk-1234</code>) or no authentication — even allowing AWS cloud IAM credential theft. <strong>Stopped by Step 7 (Optional)</strong> — replacing DIY proxies with a managed <strong>Google Cloud Apigee AI Gateway</strong>.</li>
+</ul>
+<p><em>(Security teams tracking the <a href="https://genai.owasp.org/resource/owasp-top-10-for-agentic-applications-for-2026/">OWASP Top 10 for Agentic Applications (2026)</a> will find all ten categories <code>ASI01</code>–<code>ASI10</code> mapped across these seven layers.)</em></p>
+<hr />
+<h2>The Big Picture: Adopt One Layer or All Seven</h2>
+<p>Never rely on a single lock. Adopt only the controls that address your highest risk today, or layer all seven together for end-to-end protection.</p>
+<figure><img src="https://raw.githubusercontent.com/cmanikandan/gcp-ai-security-defense/main/diagrams/02_five_layer_gcp_ai_defense.png" alt="Figure 2. End-to-end 5-layer Shift-Right runtime defense on Google Cloud, backed by Shift-Left PR checks and optional multi-cloud Apigee governance." style="max-width:100%;height:auto;border:1px solid #e0e0e0;border-radius:6px;" /><figcaption>Figure 2. End-to-end 5-layer Shift-Right runtime defense on Google Cloud, backed by Shift-Left PR checks and optional multi-cloud Apigee governance.</figcaption></figure>
+<blockquote><p><strong>Plain-English Glossary (20 Seconds):</strong> A <strong>static key</strong> is a master key taped under a doormat; <strong>Workload Identity Federation (WIF)</strong> is a 60-minute hotel keycard that expires automatically and never touches disk. <strong>IAM</strong> controls who can call an API (grant narrow AI access, never broad <code>Editor</code>). <strong>Organization Policies</strong> enforce company-wide rules even Project Owners cannot bypass. <strong>VPC Service Controls</strong> draw an invisible network fence around your AI endpoints.</p></blockquote>
+<hr />
+<h2>Step 1 (Shift-Left): Catch Flaws &amp; Leaked Keys Before Code Merges</h2>
+<p><strong>Why leaders care:</strong> Fixing a hardcoded key or vulnerable agent tool before code merges costs pennies. Cleaning up a leaked key in production costs tens of thousands of dollars and days of incident response.</p>
+<p>Traditional security scanners flood developers with noisy false alarms they quickly ignore. <strong>Google Cloud CodeMender</strong> (built by Google DeepMind; preview on Gemini Enterprise Agent Platform, with Google&#x27;s <strong>Gemini Titanium</strong> cybersecurity model rolling out for deeper exploit verification) flips that script. It runs a <strong>Find → Verify → Fix</strong> loop — proving a flaw is genuinely exploitable inside an isolated sandbox and proposing a tested patch for a human engineer to approve. It also connects with <strong>Security Command Center</strong> and <strong>Wiz</strong> so live cloud findings loop straight back into code fixes.</p>
+<figure><img src="https://raw.githubusercontent.com/cmanikandan/gcp-ai-security-defense/main/diagrams/06_shift_left_codemender_cicd.png" alt="Figure 3. Closed-loop Shift-Left and Shift-Right AI security: CodeMender verifies and patches PR flaws keylessly, while live findings loop back to source code." style="max-width:100%;height:auto;border:1px solid #e0e0e0;border-radius:6px;" /><figcaption>Figure 3. Closed-loop Shift-Left and Shift-Right AI security: CodeMender verifies and patches PR flaws keylessly, while live findings loop back to source code.</figcaption></figure>
+<p><strong>For developers:</strong> Wire CodeMender into GitHub Actions using keyless Workload Identity (<code>id-token: write</code>) — zero JSON keys stored in GitHub Secrets:</p>
+<pre><code># Key snippet — full workflow: .github/workflows/codemender-pr-guard.yml
+- uses: google-github-actions/auth@v2
+  with:
+    workload_identity_provider: ${{ secrets.GCP_WIF_PROVIDER }}
+    service_account: ${{ secrets.GCP_CODEMENDER_SA }}
+
+- name: Scan Diff, Verify in Sandbox &amp; Propose Tested Fix
+  run: |
+    cm health
+    cm find . --diff --format sarif --output codemender-results.sarif
+    for ID in $(cm report --severity HIGH,CRITICAL --format id); do
+      cm verify &quot;$ID&quot; &amp;&amp; cm fix &quot;$ID&quot; -y
+    done</code></pre>
+<p>Full workflow on GitHub: <a href="https://github.com/cmanikandan/gcp-ai-security-defense/blob/main/.github/workflows/codemender-pr-guard.yml"><code>.github/workflows/codemender-pr-guard.yml</code></a>. <em>(Always require human sign-off on auth, IAM, or regulated data changes.)</em></p>
+<hr />
+<h2>Step 2 (Layer 1): Eliminate Permanent Keys &amp; Lock Down Identities ($0)</h2>
+<p><strong>Why leaders care:</strong> Removing permanent downloadable keys eliminates the #1 root cause of overnight AI billing breaches — at zero extra cloud cost.</p>
+<p>Place your AI projects in a dedicated <code>Enterprise-AI</code> folder and enforce four $0 <strong>Organization Policy</strong> guardrails:</p>
+<ul>
+<li><strong>Ban new permanent keys:</strong> Block creation and upload of static Service Account JSON keys and SA-bound API keys.</li>
+<li><strong>Remove automatic over-privileging:</strong> Stop default service accounts from automatically receiving broad <code>Editor</code> permissions.</li>
+<li><strong>Auto-disable leaked keys:</strong> Tell Google Cloud to automatically disable any key detected publicly on GitHub or paste sites (<code>DISABLE_KEY</code>).</li>
+<li><strong>Standardize on enterprise Vertex AI:</strong> Block raw developer API keys (<code>generativelanguage.googleapis.com</code>) in core folders, keeping hackathon sandboxes in a separate budget-capped folder.</li>
+</ul>
+<blockquote><p><strong>Don&#x27;t forget dormant &amp; departed-employee keys:</strong> Banning <em>new</em> keys does not delete <em>old</em> ones, and disabling an ex-employee&#x27;s corporate login does <strong>not</strong> revoke JSON or API keys they downloaded months ago. Run <strong>Policy Intelligence Activity Analyzer</strong> (<code>serviceAccountKeyLastAuthentication</code> — automated in our read-only audit script) to find and purge stale keys, tie developer access to Cloud Identity groups + 2FA, and enforce automatic key expiration (<code>iam.serviceAccountKeyExpiryHours</code>, e.g. 24h–168h) on any temporary sandbox exception folder.</p></blockquote>
+<p><strong>For developers:</strong> Grant each application its own least-privilege Service Account (<code>roles/aiplatform.user</code> + <code>roles/modelarmor.user</code>) and bind GitHub CI/CD to your exact repository and branch via Workload Identity Federation:</p>
+<pre><code># Key snippet — full policies: terraform/01_org_policies.tf
+resource &quot;google_org_policy_policy&quot; &quot;disable_sa_key_creation&quot; {
+  name   = &quot;folders/${var.ai_folder_id}/policies/iam.managed.disableServiceAccountKeyCreation&quot;
+  parent = &quot;folders/${var.ai_folder_id}&quot;
+
+  spec {
+    rules {
+      enforce = &quot;TRUE&quot;
+    }
+  }
+}</code></pre>
+<p>Full Terraform modules (<code>hashicorp/google ~&gt; 8.12.0</code>): <a href="https://github.com/cmanikandan/gcp-ai-security-defense/blob/main/terraform/01_org_policies.tf"><code>terraform/01_org_policies.tf</code></a>, <a href="https://github.com/cmanikandan/gcp-ai-security-defense/blob/main/terraform/02_workload_identity_and_vpcsc.tf"><code>terraform/02_workload_identity_and_vpcsc.tf</code></a>, and <a href="https://github.com/cmanikandan/gcp-ai-security-defense/blob/main/terraform/04_optional_restricted_api_key.tf"><code>terraform/04_optional_restricted_api_key.tf</code></a>.</p>
+<hr />
+<h2>Step 3 (Layer 2): Allowlist Only the AI Models You Approved ($0)</h2>
+<p><strong>Why leaders care:</strong> Even if an attacker compromises a legitimate workload, a strict model allowlist prevents them from pivoting to expensive frontier models your finance team never budgeted for.</p>
+<p>By default, an identity with Vertex AI access can call <em>every</em> enabled model. Attackers immediately switch to costly frontier models like <strong>Gemini Carbon</strong> (<code>gemini-4-carbon</code>) or <strong>Gemini Neon</strong> (<code>gemini-4-neon</code>) even when your apps only need <strong>Gemini Helium</strong> (<code>gemini-helium</code>, the faster, more token-efficient successor to <strong>Gemini Hydrogen</strong>, <code>gemini-4-hydrogen</code>).</p>
+<p>Think of <strong><code>constraints/vertexai.allowedModels</code></strong> as a valet key — any call to an unapproved model fails immediately with <code>403 ORG_POLICY_VIOLATION</code>:</p>
+<pre><code># Key snippet — full file: terraform/01_org_policies.tf
+resource &quot;google_org_policy_policy&quot; &quot;vertex_allowed_models&quot; {
+  name   = &quot;folders/${var.ai_folder_id}/policies/vertexai.allowedModels&quot;
+  parent = &quot;folders/${var.ai_folder_id}&quot;
+  spec {
+    rules {
+      values {
+        allowed_values = [
+          &quot;publishers/google/models/gemini-helium:predict&quot;,
+          &quot;publishers/google/models/gemini-4-hydrogen:predict&quot;,
+        ]
+      }
+    }
+  }
+}</code></pre>
+<p>Pair this with tighter per-project Vertex AI request quotas in dev/sandbox projects so a buggy infinite loop hits a ceiling fast.</p>
+<hr />
+<h2>Step 4 (Layer 3): Wrap Your AI Endpoints in a Network Fence ($0)</h2>
+<p><strong>Why leaders care:</strong> Even if an attacker breaks into a container and steals a valid 1-hour cloud token, a network perimeter makes that stolen token useless from outside your corporate network.</p>
+<p><strong>VPC Service Controls (VPC-SC)</strong> wrap Vertex AI, Cloud Storage, and BigQuery inside a service perimeter. Any API call replayed from an external attacker IP gets an instant <code>403 PERMISSION_DENIED</code> before a single token is billed.</p>
+<figure><img src="https://raw.githubusercontent.com/cmanikandan/gcp-ai-security-defense/main/diagrams/03_keyless_identity_and_vpcsc.png" alt="Figure 4. Permanent static keys (top, exploitable from anywhere) vs. keyless Workload Identity + VPC Service Controls (bottom)." style="max-width:100%;height:auto;border:1px solid #e0e0e0;border-radius:6px;" /><figcaption>Figure 4. Permanent static keys (top, exploitable from anywhere) vs. keyless Workload Identity + VPC Service Controls (bottom).</figcaption></figure>
+<p><strong>For developers:</strong> Always roll out VPC-SC in <strong>dry-run mode</strong> first (<code>use_explicit_dry_run_spec = true</code>) for 48–72 hours to verify zero legitimate traffic breaks before flipping enforcement on:</p>
+<pre><code># Key snippet — full file: terraform/02_workload_identity_and_vpcsc.tf
+resource &quot;google_access_context_manager_service_perimeter&quot; &quot;ai_prod_perimeter&quot; {
+  parent                    = &quot;accessPolicies/${var.access_policy_id}&quot;
+  name                      = &quot;accessPolicies/${var.access_policy_id}/servicePerimeters/ai_prod_perimeter&quot;
+  title                     = &quot;Enterprise AI Production Perimeter&quot;
+  use_explicit_dry_run_spec = true # Dry-run first; promote after clean logs
+  spec {
+    resources           = [&quot;projects/${var.project_number}&quot;]
+    restricted_services = [&quot;aiplatform.googleapis.com&quot;, &quot;storage.googleapis.com&quot;, &quot;bigquery.googleapis.com&quot;]
+    access_levels       = [google_access_context_manager_access_level.trusted_corp_network.name]
+  }
+}</code></pre>
+<p>For public-facing apps, add <strong>Cloud Armor</strong> rate limiting at the edge. If you self-host open models (Ollama or vLLM), never expose public external IPs — keep them private behind Private Service Connect or IAP.</p>
+<hr />
+<h2>Step 5 (Layer 4): Screen Every Prompt, Reply, and MCP Tool Call Live</h2>
+<p><strong>Why leaders care:</strong> Identity and network controls stop outsiders; runtime AI firewalls stop attacks hidden <em>inside</em> customer uploads, emails, and tool calls — and stop employees from accidentally leaking credit cards or API keys into prompts (exactly how 329 keys were exposed in December 2026&#x27;s PostHog MCP breach).</p>
+<p><strong>Google Cloud Model Armor</strong> acts like a security bouncer in front of your models, screening for prompt injection, jailbreaks, malicious URLs, Responsible AI violations, and <strong>Sensitive Data Protection (Cloud DLP)</strong> PII/secret patterns. Turning on <strong>Model Armor Floor Settings</strong> enforces inspection at the <strong>project level</strong> across every Vertex AI and Google Cloud MCP Server call automatically — even if an engineer forgets to add checks in code. <em>(Note: Model Armor retired legacy v1/v2 filters on Dec 17, 2026; keep templates on the <code>Stable</code> alias / v3, and use Custom Org Policies to enforce baseline filters org-wide.)</em></p>
+<figure><img src="https://raw.githubusercontent.com/cmanikandan/gcp-ai-security-defense/main/diagrams/04_model_armor_agent_flow.png" alt="Figure 5. Model Armor Floor Settings and Cloud DLP block poisoned PDFs, mask PII/secrets, and inspect MCP tool arguments before touching enterprise data." style="max-width:100%;height:auto;border:1px solid #e0e0e0;border-radius:6px;" /><figcaption>Figure 5. Model Armor Floor Settings and Cloud DLP block poisoned PDFs, mask PII/secrets, and inspect MCP tool arguments before touching enterprise data.</figcaption></figure>
+<blockquote><p><strong>Know Model Armor&#x27;s boundaries:</strong> Per official documentation, Model Armor evaluates <strong>single-turn payloads</strong> and does <strong>not</strong> decode Base64/obfuscated text or inspect audio/video. Always pair it with deterministic business-rule checks inside your agent tools, <code>store=False</code> to stop cross-turn memory poisoning, and VPC-SC.</p></blockquote>
+<p><strong>For developers:</strong> In Python (<code>google-genai &gt;= 3.8.0</code>), authenticate keylessly (<code>enterprise=True</code>), call <strong>Gemini Helium</strong> (<code>gemini-helium</code>) via the v1 <strong>Interactions API</strong> with <code>store=False</code>, and screen inputs and outputs:</p>
+<pre><code># Key snippet — full client: app/secure_gemini_client.py
+genai_client = genai.Client(enterprise=True, project=PROJECT_ID, location=&quot;global&quot;)
+
+def ask_enterprise_assistant(user_prompt: str) -&gt; str:
+    if not is_safe_prompt(user_prompt)[0]:
+        return &quot;Request denied by Model Armor.&quot;
+    interaction = genai_client.interactions.create(
+        model=&quot;gemini-helium&quot;, input=user_prompt, store=False
+    )
+    return is_safe_response(interaction.output_text or &quot;&quot;)[1]</code></pre>
+<p>Full code &amp; Terraform: <a href="https://github.com/cmanikandan/gcp-ai-security-defense/blob/main/terraform/03_model_armor_and_monitoring.tf"><code>terraform/03_model_armor_and_monitoring.tf</code></a> and <a href="https://github.com/cmanikandan/gcp-ai-security-defense/blob/main/app/secure_gemini_client.py"><code>app/secure_gemini_client.py</code></a>.</p>
+<hr />
+<h2>Step 6 (Layer 5): Detect Silent Probing &amp; Auto-Cap Sandbox Spend</h2>
+<p><strong>Why leaders care:</strong> Under Google Cloud&#x27;s <a href="https://docs.cloud.google.com/architecture/framework/security/shared-responsibility-shared-fate">Shared Responsibility</a> model, Google notifies you of suspected abuse, <strong>but detailed Data Access Audit Logs are off by default and cannot be turned on retroactively</strong>. Turning them on upfront — paired with an automated sandbox spend kill switch — turns a potential $50,000 overnight shock into a $500 contained event.</p>
+<p>Combine four operational safety nets:</p>
+<ul>
+<li><strong>Dual-API Data Access Audit Logs:</strong> Enable <code>ADMIN_READ</code>, <code>DATA_READ</code>, and <code>DATA_WRITE</code> on <strong>both</strong> <code>aiplatform.googleapis.com</code> and <code>generativelanguage.googleapis.com</code> <em>before</em> an incident happens.</li>
+<li><strong>Per-Credential Spike Alerts:</strong> Alert on <code>Consumed API</code> request spikes grouped by <code>credential_id</code> across both AI APIs to catch runaway keys immediately.</li>
+<li><strong>Security Command Center (AI Protection &amp; Event Threat Detection):</strong> Available on Standard and Premium tiers, discovers AI models, <strong>Vertex AI Agent Engine</strong> workloads, and <strong>MCP servers</strong>, flags over-privileged agents and plaintext secrets, and fires <strong><code>Initial Access: Dormant Service Account Action</code></strong> whenever a service account idle for <strong>&gt;180 days</strong> wakes up.</li>
+<li><strong>Sandbox Billing Circuit Breaker:</strong> Route a Cloud Billing Budget (25% / 50% / 100%) via Pub/Sub to a Cloud Run function that disables Vertex AI in <strong>dev/sandbox</strong> projects at 100% spend. <em>(In production, set <code>ENVIRONMENT=production</code> so it only alerts instead of cutting off live customers.)</em></li>
+</ul>
+<figure><img src="https://raw.githubusercontent.com/cmanikandan/gcp-ai-security-defense/main/diagrams/05_detection_and_killswitch.png" alt="Figure 6. Dual-track detection (dual-API audit logs, per-credential spike alerts, SCC AI Protection) and automated sandbox billing containment." style="max-width:100%;height:auto;border:1px solid #e0e0e0;border-radius:6px;" /><figcaption>Figure 6. Dual-track detection (dual-API audit logs, per-credential spike alerts, SCC AI Protection) and automated sandbox billing containment.</figcaption></figure>
+<p><strong>If a key leaks (2-minute triage):</strong> Never stop after deleting one key — attackers immediately pivot to leftover keys on the same account the next day. Even if Data Access Audit Logs were off, open <strong>Cloud Monitoring → Metrics Explorer</strong>, chart <code>Consumed API → Request count</code> filtered to both AI APIs, and sum by <code>credential_id</code> to find the exact abused key or account. Then run our read-only triage script to map IDs, disable the account, purge all static keys, and confirm traffic drops to zero:</p>
+<pre><code>./scripts/forensic_triage.sh &quot;$PROJECT_ID&quot; 14
+gcloud iam service-accounts disable &quot;$COMPROMISED_SA&quot; --project=&quot;$PROJECT_ID&quot;
+gcloud services api-keys list --project=&quot;$PROJECT_ID&quot; --format=&quot;table(uid,displayName,restrictions)&quot;</code></pre>
+<p>Full code &amp; Terraform: <a href="https://github.com/cmanikandan/gcp-ai-security-defense/blob/main/app/billing_circuit_breaker.py"><code>app/billing_circuit_breaker.py</code></a>, <a href="https://github.com/cmanikandan/gcp-ai-security-defense/blob/main/scripts/forensic_triage.sh"><code>scripts/forensic_triage.sh</code></a>, and <a href="https://github.com/cmanikandan/gcp-ai-security-defense/blob/main/terraform/03_model_armor_and_monitoring.tf"><code>terraform/03_model_armor_and_monitoring.tf</code></a>.</p>
+<hr />
+<h2>Step 7 (Optional Multi-Cloud &amp; Direct-API Layer): Govern Direct Claude &amp; OpenAI Calls — Plus AWS &amp; Azure — with Apigee AI Gateway</h2>
+<p><strong>Why leaders care:</strong> You do <strong>not</strong> need AWS Bedrock or Azure OpenAI to benefit from this layer. Whether your developers call <strong>Anthropic (<code>api.anthropic.com</code>) or OpenAI (<code>api.openai.com</code>) directly</strong> from on-prem apps, SaaS backends, or Google Cloud — <em>or</em> run <strong>AWS Lambda/ECS</strong> calling <strong>Anthropic Claude Sonnet 5.5</strong> (<code>claude-sonnet-5-5</code> / Bedrock <code>us.anthropic.claude-sonnet-5-5</code>) — routing all traffic through <strong>Google Cloud Apigee AI Gateway</strong> gives CISOs and FinOps teams one governed front door.</p>
+<p>Instead of handing raw <code>sk-ant-...</code> or <code>sk-...</code> API keys to dozens of apps (where they leak into Git or traces), <strong>Apigee holds a single centrally rotated key inside encrypted KVM</strong>, while corporate firewalls block direct outbound calls to <code>api.anthropic.com</code> and <code>api.openai.com</code>. Running an unhardened open-source AI proxy on a public VM is like building a wooden tollbooth with an unlocked cash box — as Wiz&#x27;s September 2026 <em>LiteLLM</em> breach proved. Managed Apigee replaces that fragile tollbooth with enterprise-grade Cloud Armor, Model Armor, token quotas, and unified audit logs.</p>
+<figure><img src="https://raw.githubusercontent.com/cmanikandan/gcp-ai-security-defense/main/diagrams/07_apigee_multicloud_ai_gateway.png" alt="Figure 7. Governing direct Anthropic/OpenAI API calls alongside AWS, Azure, and Vertex AI workloads through one hardened Google Cloud Apigee AI Gateway." style="max-width:100%;height:auto;border:1px solid #e0e0e0;border-radius:6px;" /><figcaption>Figure 7. Governing direct Anthropic/OpenAI API calls alongside AWS, Azure, and Vertex AI workloads through one hardened Google Cloud Apigee AI Gateway.</figcaption></figure>
+<p><em>(Optional module: disabled by default via <code>enable_apigee_ai_gateway = false</code>. Model Armor and Semantic Caching require an Apigee <strong>Comprehensive</strong> environment.)</em></p>
+<p>Here is what each request passes through inside Apigee:</p>
+<ul>
+<li><strong>1. Keyless Auth &amp; Model Allowlist (<code>VerifyJWT</code> + <code>RF-ModelNotAllowed</code>):</strong> Validates short-lived AWS OIDC tokens, loads encrypted upstream secrets from KVM, and rejects unapproved frontier Claude models before tokens are spent.</li>
+<li><strong>2. Tamper-Proof Token Caps (<code>PromptTokenLimit</code> + <code>LLMTokenQuota</code>):</strong> Binds rate limits and daily budgets to the <strong>cryptographically verified JWT subject</strong> (<code>jwt.VJ-VerifyAwsOidcJwt.claim.sub</code> — never a spoofable client header) with HTTP <code>429</code>.</li>
+<li><strong>3. Fail-Closed Prompt &amp; Response Shield (<code>SanitizeUserPrompt</code> + <code>SanitizeModelResponse</code>):</strong> Screens the <strong>entire <code>$.messages[*]</code> array</strong> (preventing multi-turn injection bypasses) and Claude outputs through <strong>Model Armor</strong> — failing closed (<code>403</code>) on any match or scanner error.</li>
+<li><strong>4. Opt-In Caching &amp; Failover (<code>SemanticCache</code> + <code>AssignMessage</code>):</strong> Optional Vertex AI Vector Search caching cuts repeat token spend, forwards <code>anthropic-version: 2026-10-21</code> to Bedrock/Anthropic, and fails over cleanly to <strong>Vertex AI <code>gemini-helium</code></strong>.</li>
+<li><strong>5. Unified Audit &amp; MCP Governance (<code>MessageLogging</code> + Apigee API Hub):</strong> Streams FinOps metadata (never raw PII) to Cloud Logging, tracks <strong>Model Armor &amp; Semantic Cache metrics</strong> in Apigee API Hub&#x27;s AI performance dashboard (released Dec 2026), and governs MCP traffic natively.</li>
+</ul>
+<blockquote><p><strong>Privacy warning — never cache PII across tenants:</strong> Enable Semantic Caching <em>only</em> on explicitly non-personalized routes (<code>X-Cache-Eligible: true</code>, defaulting to <code>False</code> in our sample code) and scope <code>&lt;CacheKey&gt;</code> by tenant and model so User B never receives User A&#x27;s data.</p></blockquote>
+<p><strong>For developers:</strong> Our keyless AWS Lambda/ECS client rejects static keys and non-JWT tokens outright (<code>StaticCredentialForbiddenError</code>), handles Model Armor <code>403</code> and Quota <code>429</code> responses cleanly, and runs offline for <code>$0</code> via <code>--dry-run</code>:</p>
+<pre><code># Key snippet — run locally for $0: python3 app/aws_claude_via_apigee.py --dry-run
+client = AwsClaudeApigeeClient(
+    apigee_gateway_url=&quot;https://ai-gateway.example.com/v1/ai/claude/messages&quot;,
+    model=&quot;claude-sonnet-5-5&quot;,  # or &quot;us.anthropic.claude-sonnet-5-5&quot; for Bedrock
+)
+res = client.ask_claude(
+    &quot;Summarize our multi-cloud FinOps checklist for Q4.&quot;,
+    telemetry=TelemetryContext(tenant_id=&quot;tenant-retail-us&quot;, app_id=&quot;aws-support-lambda&quot;, cost_center=&quot;CC-4012&quot;),
+    cache_eligible=False,  # Default False: never cache PII
+)</code></pre>
+<p>Full 14-policy Apigee bundle, AWS Python client &amp; opt-in Terraform: <a href="https://github.com/cmanikandan/gcp-ai-security-defense/tree/main/apigee/ai-gateway-claude-proxy"><code>apigee/ai-gateway-claude-proxy/</code></a>, <a href="https://github.com/cmanikandan/gcp-ai-security-defense/blob/main/app/aws_claude_via_apigee.py"><code>app/aws_claude_via_apigee.py</code></a>, and <a href="https://github.com/cmanikandan/gcp-ai-security-defense/blob/main/terraform/05_apigee_ai_gateway.tf"><code>terraform/05_apigee_ai_gateway.tf</code></a>.</p>
+<hr />
+<h2>Test Everything Free ($0), Check Costs &amp; Clean Up Safely</h2>
+<p>You do not need paid cloud infrastructure to test every defense locally or audit an existing project today:</p>
+<pre><code>git clone https://github.com/cmanikandan/gcp-ai-security-defense.git &amp;&amp; cd gcp-ai-security-defense
+python3 scripts/simulate_ai_attacks.py          # 13 threats + 2 benign controls ($0)
+python3 app/aws_claude_via_apigee.py --dry-run  # AWS -&gt; Apigee -&gt; Claude 5.5 dry-run ($0)
+python3 tests/eval_security_suite.py            # 27-case evals: 21/21 stopped (100%), 0/6 FP
+pytest -v                                       # 19 automated unit &amp; red-team regression tests</code></pre>
+<ul>
+<li><strong>Read-only live GCP audit ($0):</strong> Run <code>./scripts/audit_ai_security.sh &lt;PROJECT_ID&gt;</code> in Cloud Shell to run all 7 checks — flagging static keys, default <code>Editor</code> roles, unrestricted API keys, missing model allowlists, disabled audit logs, missing Model Armor floors, and dormant/departed-employee keys.</li>
+<li><strong>Safe sandbox teardown:</strong> Run <code>./scripts/uninstall_gcp.sh --dry-run &lt;SANDBOX_PROJECT_ID&gt;</code> (then <code>--execute</code>) to drop POC spend back to <code>$0</code> while keeping org-level baseline policies intact.</li>
+</ul>
+<h3>Approximate Monthly Cost (Small Team, ~1M Prompts, Excluding Model Inference)</h3>
+<ul>
+<li><strong>Local simulator, 27-case evals &amp; 7-point GCP audit:</strong> <strong>$0</strong></li>
+<li><strong>Layers 1–3 (Org Policies, WIF, Model Allowlist, VPC-SC):</strong> <strong>$0</strong> <em>(optional Cloud Armor: ~$7/mo)</em></li>
+<li><strong>Shift-Left (CodeMender Preview diff scans):</strong> <strong>~$5–$25/mo</strong> <em>(~$0.10–$0.50 for a 2-hour POC)</em></li>
+<li><strong>Layer 4 (Model Armor + Cloud DLP):</strong> <strong>~$15–$50/mo</strong> <em>(&lt;$0.50 for a 2-hour POC)</em></li>
+<li><strong>Layer 5 (Data Access Audit Logs, Budgets, Pub/Sub, Cloud Run):</strong> <strong>$0–$10/mo</strong> <em>(50 GiB/mo free logs)</em></li>
+<li><strong>Step 7 Multi-Cloud Apigee AI Gateway (Optional, off by default):</strong> <strong>$0</strong> in 60-day Eval org; Pay-as-you-go usage pricing in production</li>
+<li><strong>Core GCP Total (Shift-Left + Layers 1–5):</strong> <strong>~$20–$85/month</strong> — versus <strong>$10,000–$100,000+</strong> for a single overnight LLMjacking incident. Always verify with the <a href="https://cloud.google.com/products/calculator">Google Cloud Pricing Calculator</a>.</li>
+</ul>
+<hr />
+<h2>Where to Start This Week</h2>
+<p>Pick the path that matches your top priority — every layer stands on its own:</p>
+<ul>
+<li><strong>Fastest $0 win against LLMjacking:</strong> Run <code>scripts/audit_ai_security.sh</code>, ban static keys (Layer 1), purge dormant/offboarded keys via Activity Analyzer, allowlist <code>gemini-helium</code> / <code>gemini-4-hydrogen</code> (Layer 2), and turn on dual-API Data Access Audit Logs (Layer 5).</li>
+<li><strong>Shipping customer-facing agents or MCP tools:</strong> Turn on Model Armor Floor Settings (<code>AI_PLATFORM</code> + <code>GOOGLE_MCP_SERVER</code>), set <code>store=False</code>, and add CodeMender PR checks (Shift-Left + Layer 4).</li>
+<li><strong>Governing AWS/Azure + Claude/OpenAI:</strong> Enable the optional <strong>Apigee AI Gateway</strong> module (<code>enable_apigee_ai_gateway = true</code>) and lock down AWS egress so direct calls to public LLM endpoints are blocked.</li>
+</ul>
+<h3>Official Documentation &amp; Companion Links</h3>
+<ul>
+<li><strong>Companion Repo &amp; Gemini Models:</strong> <a href="https://github.com/cmanikandan/gcp-ai-security-defense">GitHub Repo</a> · <a href="https://docs.cloud.google.com/gemini/platform/models/guides/gemini-helium">Gemini Helium Guide</a> · <a href="https://docs.cloud.google.com/gemini/platform/models/start/get-started-with-gemini-4">Get Started with Gemini 4</a> · <a href="https://cloud.google.com/products/calculator">Pricing Calculator</a></li>
+<li><strong>Shift-Left &amp; Runtime Shields:</strong> <a href="https://docs.cloud.google.com/gemini-enterprise-agent-platform/agents/codemender/integrate-with-cicd">CodeMender CI/CD</a> · <a href="https://docs.cloud.google.com/model-armor/configure-floor-settings">Model Armor Floor Settings</a> · <a href="https://docs.cloud.google.com/model-armor/release-notes">Model Armor Release Notes</a> · <a href="https://docs.cloud.google.com/security-command-center/docs/ai-protection-overview">SCC AI Protection</a></li>
+<li><strong>Identity, Dormant Keys, Network &amp; Forensics:</strong> <a href="https://docs.cloud.google.com/organization-policy/restrict-service-accounts">SA Org Policies &amp; Key Expiry</a> · <a href="https://docs.cloud.google.com/policy-intelligence/docs/activity-analyzer-service-account-authentication">Activity Analyzer (Dormant Keys)</a> · <a href="https://docs.cloud.google.com/security-command-center/docs/findings/threats/dormant-service-account-used-in-action">SCC Dormant SA Action</a> · <a href="https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/control-model-access"><code>vertexai.allowedModels</code></a> · <a href="https://docs.cloud.google.com/vpc-service-controls/docs/overview">VPC Service Controls</a> · <a href="https://docs.cloud.google.com/vertex-ai/docs/general/audit-logging">Vertex AI Audit Logs</a> · <a href="https://docs.cloud.google.com/architecture/framework/security/shared-responsibility-shared-fate">Shared Responsibility</a></li>
+<li><strong>Apigee Multi-Cloud AI Gateway:</strong> <a href="https://docs.cloud.google.com/apigee/docs/api-platform/get-started/ai-capabilities">Apigee AI Capabilities</a> · <a href="https://docs.cloud.google.com/model-armor/model-armor-apigee-integration">Model Armor + Apigee</a> · <a href="https://docs.cloud.google.com/apigee/docs/api-platform/tutorials/using-ai-token-policies">LLM Token Policies</a> · <a href="https://docs.cloud.google.com/apigee/docs/api-platform/tutorials/using-semantic-caching-policies">Semantic Caching</a> · <a href="https://docs.cloud.google.com/apigee/docs/api-platform/apigee-mcp/apigee-mcp-overview">Apigee MCP Overview</a></li>
+<li><strong>Threat Intelligence &amp; Standards:</strong> <a href="https://cloud.google.com/blog/topics/threat-intelligence/agentic-threat-activity-crosses-a-significant-threshold">GTIG AI Threat Tracker (Nov 2026)</a> · <a href="https://genai.owasp.org/resource/owasp-top-10-for-agentic-applications-for-2026/">OWASP Agentic Top 10 (2026)</a></li>
+</ul>
+<hr />
+<p><em>Reminder: This article reflects personal architectural advice and is unofficial. Always verify against <a href="https://cloud.google.com/docs">official Google Cloud documentation</a>; your mileage will vary — for production deployments, engage directly with Google Cloud or an official Google Cloud Partner.</em></p>
+  </article>
+
+  <script>
+    async function copyForMedium() {
+      const el = document.getElementById("article-content");
+      const btn = document.getElementById("copyBtn");
+      try {
+        const htmlBlob = new Blob([el.innerHTML], { type: "text/html" });
+        const textBlob = new Blob([el.innerText], { type: "text/plain" });
+        await navigator.clipboard.write([
+          new ClipboardItem({ "text/html": htmlBlob, "text/plain": textBlob })
+        ]);
+        btn.textContent = "Copied! Now Cmd+V into Medium";
+        setTimeout(() => { btn.textContent = "Copy Formatted Article + 7 Diagrams"; }, 4000);
+      } catch (err) {
+        // Fallback: select article content and execCommand('copy')
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+        document.execCommand("copy");
+        sel.removeAllRanges();
+        btn.textContent = "Copied (fallback)! Now Cmd+V into Medium";
+        setTimeout(() => { btn.textContent = "Copy Formatted Article + 7 Diagrams"; }, 4000);
+      }
+    }
+  </script>
+</body>
+</html>

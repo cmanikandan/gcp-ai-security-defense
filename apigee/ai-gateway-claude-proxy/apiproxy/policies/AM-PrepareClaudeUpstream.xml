@@ -2,16 +2,20 @@
 <AssignMessage async="false" continueOnError="false" enabled="true" name="AM-PrepareClaudeUpstream">
     <DisplayName>AM-PrepareClaudeUpstream</DisplayName>
     <!--
-        Prepares the outbound Anthropic Messages API request to Amazon Bedrock
-        Mantle (/anthropic/v1/messages) or Anthropic API (/v1/messages):
-        - Strips the caller's internal OIDC JWT and internal FinOps headers so
-          they never leak to the upstream model provider.
-        - Injects the short-lived or KVM-managed upstream credential centrally
-          at the gateway (zero static secrets stored in AWS app code).
+        Prepares the outbound Anthropic Messages API request for EITHER:
+          (A) Amazon Bedrock Mantle (bedrock-mantle.<region>.api.aws/anthropic/v1/messages)
+              using `Authorization: Bearer {private.upstream_auth_token}`, OR
+          (B) Direct Anthropic Messages API (api.anthropic.com/v1/messages) for
+              any app (on-prem, SaaS, GCP, AWS, Azure) by switching the auth header
+              to `x-api-key: {private.upstream_auth_token}` (stored once in encrypted
+              Apigee KVM — developers and apps never hold raw `sk-ant-...` keys!).
+        Also works identically for direct OpenAI (`api.openai.com/v1/chat/completions`)
+        using `Authorization: Bearer {private.openai_api_key}`.
     -->
     <Remove>
         <Headers>
             <Header name="Authorization"/>
+            <Header name="x-api-key"/>
             <Header name="X-Tenant-Id"/>
             <Header name="X-App-Id"/>
             <Header name="X-Cost-Center"/>
@@ -20,6 +24,7 @@
     </Remove>
     <Set>
         <Headers>
+            <!-- Bedrock Mantle / OpenAI use Bearer; for direct api.anthropic.com swap to name="x-api-key" -->
             <Header name="Authorization">Bearer {private.upstream_auth_token}</Header>
             <Header name="anthropic-version">2026-10-21</Header>
             <Header name="Content-Type">application/json</Header>

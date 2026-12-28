@@ -1,29 +1,32 @@
 """
-Multi-Cloud AI Governance Sample: AWS Workload -> Google Cloud Apigee AI Gateway
--> Anthropic Claude 5.5 (Amazon Bedrock / Anthropic Messages API).
-
-Meant to run inside an AWS workload (AWS Lambda, ECS Fargate, or EKS) where
-direct outbound egress to api.anthropic.com / public LLM endpoints is blocked
-by AWS VPC egress rules so every prompt passes through Google Cloud Apigee:
-
-  AWS Workload (IAM/OIDC short-lived JWT — ZERO static keys!)
+Multi-Cloud & Direct-API AI Governance Sample:
+  Any App (AWS Lambda/ECS, Azure, On-Prem, SaaS, or GCP)
       -> Google Cloud Apigee AI Gateway (/v1/ai/claude/messages)
-          1. VerifyJWT (validates short-lived AWS OIDC token)
-          2. PromptTokenLimit (token burst spike arrest -> HTTP 429)
-          3. SanitizeUserPrompt (Google Cloud Model Armor -> HTTP 403)
-          4. LLMTokenQuota EnforceOnly (Denial-of-Wallet daily cap -> HTTP 429)
-          5. SemanticCacheLookup (opt-in Vertex AI cache for non-PII prompts)
-      -> Anthropic Claude 5.5 on Amazon Bedrock Mantle / Anthropic Messages API
-          6. SanitizeModelResponse (Model Armor output shield -> HTTP 403)
-          7. LLMTokenQuota CountOnly (tallies output_tokens)
-          8. MessageLogging -> unified Google Cloud Logging audit & FinOps trail
+      -> Anthropic Claude 5.5 (Direct api.anthropic.com OR Amazon Bedrock Mantle)
+         [Same pattern also governs direct OpenAI api.openai.com or Azure OpenAI]
 
-Notice what is MISSING from this AWS client:
-  - ZERO static Anthropic API keys (sk-ant-...)
+Works whether you host Claude on AWS Bedrock OR call Anthropic / OpenAI directly!
+Corporate egress firewalls block direct outbound access to api.anthropic.com and
+api.openai.com so every prompt passes through Google Cloud Apigee:
+
+  Caller Workload (Short-lived OIDC JWT — ZERO raw sk-ant- / sk- / AKIA keys!)
+      -> Google Cloud Apigee AI Gateway (/v1/ai/claude/messages)
+          1. VerifyJWT + RF-ModelNotAllowed (OIDC auth + approved model allowlist)
+          2. PromptTokenLimit (JWT-bound token burst spike arrest -> HTTP 429)
+          3. SanitizeUserPrompt (Fail-closed Model Armor across $.messages[*] -> HTTP 403)
+          4. LLMTokenQuota EnforceOnly (JWT-bound Denial-of-Wallet daily cap -> HTTP 429)
+          5. SemanticCacheLookup (opt-in Vertex AI cache for non-PII prompts)
+      -> Anthropic Claude 5.5 (Direct api.anthropic.com or AWS Bedrock Mantle)
+          6. SanitizeModelResponse (Fail-closed Model Armor output shield -> HTTP 403)
+          7. LLMTokenQuota CountOnly (tallies output_tokens)
+          8. MessageLogging -> unified Google Cloud Logging & Apigee API Hub trail
+
+Notice what is MISSING from this client:
+  - ZERO static Anthropic API keys (sk-ant-...) or OpenAI keys (sk-...)
   - ZERO static AWS access keys (AKIA...)
   - ZERO static Apigee API keys
 
-Run a $0 offline dry-run locally (no AWS or GCP credentials needed):
+Run a $0 offline dry-run locally (no AWS, Anthropic, or GCP credentials needed):
     python3 app/aws_claude_via_apigee.py --dry-run
 """
 

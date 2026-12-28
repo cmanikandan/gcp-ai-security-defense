@@ -1041,14 +1041,14 @@ def build_diagram_7():
     d = GCPDiagram(
         1340,
         774,
-        "Multi-Cloud AI Governance with Google Cloud Apigee AI Gateway",
-        "Centralizing Model Armor, Token Quotas, Semantic Caching & Audit Telemetry for AWS, Azure, Anthropic & OpenAI",
+        "Multi-Cloud & Direct-API AI Governance with Google Cloud Apigee AI Gateway",
+        "Centralizing Model Armor, Token Quotas, Semantic Caching & Audit for Direct Anthropic/OpenAI APIs, AWS, Azure & Vertex AI",
     )
 
     # -------------------------------------------------------------------------
-    # LEFT COLUMN: Multi-Cloud Consumers (AWS + Azure/On-Prem + Egress Lock)
+    # LEFT COLUMN: Any-Cloud & Direct App Consumers + Egress Lock
     # -------------------------------------------------------------------------
-    d.zone(24, 72, 236, 526, "Multi-Cloud Consumers", "", kind="neutral")
+    d.zone(24, 72, 236, 526, "Any-Cloud & Direct Consumers", "", kind="neutral")
 
     d.zone(34, 102, 216, 148, "AWS Cloud", "Consumer VPC", kind="amber")
     d.card(
@@ -1060,13 +1060,13 @@ def build_diagram_7():
         status="amber",
     )
 
-    d.zone(34, 262, 216, 150, "Azure / On-Prem", "Enterprise", kind="project")
+    d.zone(34, 262, 216, 150, "Azure / On-Prem / SaaS", "Direct", kind="project")
     d.card(
         44, 294, 196, 106,
-        "Azure App Service / AKS",
-        "or Enterprise On-Prem App",
+        "Azure / On-Prem / Direct App",
+        "Apps calling Claude or OpenAI",
         svg_icon=MAT_AZURE_SVG,
-        spec="Entra ID / OIDC (No keys)",
+        spec="OIDC / mTLS (Zero raw keys)",
         status="blue",
     )
 
@@ -1074,7 +1074,7 @@ def build_diagram_7():
     d.card(
         44, 458, 196, 116,
         "Direct LLM Calls Blocked",
-        "AWS Network FW & Azure FW deny direct AI APIs; zero static keys",
+        "FW denies direct api.anthropic.com & api.openai.com",
         icon="net_sec",
         spec="Egress -> Apigee IP only",
         status="error",
@@ -1114,18 +1114,18 @@ def build_diagram_7():
     )
     d.card(
         540, 142, 226, 84,
-        "1. Auth & Identity",
-        "VerifyJWT / OIDC / mTLS / WIF",
+        "1. Auth & Model Allowlist",
+        "VerifyJWT / OIDC + RF-ModelNotAllowed",
         icon="wif",
-        spec="Federates AWS & Entra tokens",
+        spec="Federates AWS, Entra & App OIDC",
         status="healthy",
     )
     d.card(
         540, 256, 226, 84,
         "2. Model Armor (Prompt)",
-        "SanitizeUserPrompt policy",
+        "SanitizeUserPrompt (Fail-Closed)",
         icon="model_armor",
-        spec="Injection, jailbreak & PII/SDP",
+        spec="Full $.messages[*] + PII/SDP",
         status="blue",
     )
     d.card(
@@ -1133,7 +1133,7 @@ def build_diagram_7():
         "3. Token Quota & Cache",
         "LLMTokenQuota + PromptTokenLimit",
         icon="quotas",
-        spec="DoW cap + SemanticCache",
+        spec="JWT-bound cap + SemanticCache",
         status="amber",
     )
     d.card(
@@ -1141,15 +1141,15 @@ def build_diagram_7():
         "4. Multi-Provider Router",
         "Policy-based routing + failover",
         icon="cloud_router",
-        spec="Bedrock / OpenAI / Vertex AI",
+        spec="Direct APIs / Bedrock / Vertex AI",
         status="blue",
     )
     d.card(
         540, 356, 476, 72,
         "5. Model Armor — SanitizeModelResponse",
-        "Inspects every multi-cloud LLM reply for data leaks, PII & toxicity (incl. SSE)",
+        "Inspects every LLM reply (direct or multi-cloud) for data leaks, PII & toxicity",
         icon="model_armor",
-        spec="inspect_and_block = true | Unified egress guard for all LLM providers",
+        spec="Fail-closed 403 on match/error | Unified egress guard for all providers",
         status="healthy",
     )
 
@@ -1185,13 +1185,13 @@ def build_diagram_7():
     d.card(
         850, 513, 168, 64,
         "Apigee API Hub",
-        "AI API catalog & token insights",
+        "Model Armor & Cache dashboard",
         icon="apigee_hub",
         status="blue",
     )
 
     # -------------------------------------------------------------------------
-    # RIGHT COLUMN: Governed LLM Providers + Bypass Blocked
+    # RIGHT COLUMN: Governed LLM Providers (Direct APIs & Cloud-Hosted)
     # -------------------------------------------------------------------------
     d.zone(
         1080, 72, 236, 368,
@@ -1206,8 +1206,8 @@ def build_diagram_7():
 
     d.card(
         1092, 124, 212, 98,
-        "AWS Bedrock / Anthropic",
-        "Claude Sonnet 5.5 (Messages API)",
+        "Anthropic Claude 5.5",
+        "Direct API or AWS Bedrock Mantle",
         svg_icon=MAT_CLAUDE_SVG,
         spec="★ Companion Code Sample Path",
         status="healthy",
@@ -1215,7 +1215,7 @@ def build_diagram_7():
     d.card(
         1092, 232, 212, 92,
         "OpenAI / Azure OpenAI",
-        "GPT & Reasoning APIs",
+        "Direct api.openai.com or Azure",
         svg_icon=MAT_OPENAI_SVG,
         spec="Keys isolated in Apigee Vault",
         status="blue",
@@ -1261,7 +1261,7 @@ def build_diagram_7():
     d.path([(1198, 440), (1198, 463), (880, 463), (880, 428)], color="#34A853")
     d.pill(970, 452, "LLM Reply -> Response Scan", "green")
 
-    # Step 5 -> Safe Response back to Multi-Cloud Consumers (open corridor below Front Door)
+    # Step 5 -> Safe Response back to Consumers (open corridor below Front Door)
     d.path([(540, 392), (260, 392)], color="#34A853", width=2.0)
     d.pill(318, 381, "Governed Safe Response (Audited)", "green")
 
@@ -1284,12 +1284,12 @@ def build_diagram_7():
     d.step_legend(
         24, 664, 1292,
         [
-            ("1", "AWS & Azure workloads auth via short-lived OIDC/mTLS tokens (VerifyJWT) behind Cloud Armor L7 WAF & edge rate limits."),
-            ("2", "Model Armor SanitizeUserPrompt blocks prompt injection, jailbreaks & masks PII/SDP before any external LLM sees data."),
-            ("3", "LLMTokenQuota & PromptTokenLimit cap per-tenant Denial-of-Wallet spend while SemanticCache cuts repeat token costs."),
-            ("4", "Multi-Provider Smart Router dispatches via Private Connect/TLS to AWS Bedrock (Claude 5.5), OpenAI, or Vertex AI."),
-            ("5", "Model Armor SanitizeModelResponse scans every provider reply for data leaks & toxicity before returning to consumers."),
-            ("X", "Direct LLM calls are blocked by egress policies & keyless auth; telemetry feeds Logging, Monitoring, SCC & API Hub."),
+            ("1", "AWS, Azure, on-prem & direct SaaS apps auth via short-lived OIDC/mTLS (VerifyJWT); unapproved models hit 403."),
+            ("2", "Model Armor SanitizeUserPrompt scans full $.messages[*] (fail-closed) to block injection & mask PII/SDP."),
+            ("3", "JWT-bound LLMTokenQuota & PromptTokenLimit stop Denial-of-Wallet spikes while SemanticCache cuts repeat costs."),
+            ("4", "Multi-Provider Router dispatches via Private Connect/TLS to direct Anthropic/OpenAI APIs, AWS Bedrock, or Vertex AI."),
+            ("5", "Model Armor SanitizeModelResponse (fail-closed) scans every provider reply for data leaks & toxicity before return."),
+            ("X", "Direct calls to api.anthropic.com / api.openai.com are blocked; keys stay vaulted in Apigee KVM + audited in API Hub."),
         ],
         cols=2,
     )

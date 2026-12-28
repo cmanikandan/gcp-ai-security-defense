@@ -288,15 +288,15 @@ Full triage script: [`scripts/forensic_triage.sh`](https://github.com/cmanikanda
 
 ---
 
-## Step 7 (Optional Multi-Cloud Layer): Govern AWS, Azure, Anthropic & OpenAI with Apigee AI Gateway
+## Step 7 (Optional Multi-Cloud & Direct-API Layer): Govern Direct Claude & OpenAI Calls — Plus AWS & Azure — with Apigee AI Gateway
 
-Most enterprises are multi-cloud: one team runs Gemini Helium on Google Cloud while another runs **AWS Lambda or ECS** calling **Anthropic Claude Sonnet 5.5** (`claude-sonnet-5-5`, listed at $2 / $10 per million tokens, or Bedrock `us.anthropic.claude-sonnet-5-5`) or Azure apps calling OpenAI.
+You do **not** need AWS Bedrock or Azure OpenAI to use this layer. Whether your teams call **Anthropic (`api.anthropic.com`) or OpenAI (`api.openai.com`) directly** from on-prem apps, SaaS backends, or Google Cloud—*or* run **AWS Lambda/ECS** calling **Anthropic Claude Sonnet 5.5** (`claude-sonnet-5-5`, listed at $2 / $10 per million tokens, or Bedrock `us.anthropic.claude-sonnet-5-5`)—routing traffic through **Google Cloud Apigee AI Gateway** keeps a single rotated provider key inside encrypted KVM so apps never hold raw `sk-ant-...` or `sk-...` keys.
 
-Running an unhardened DIY open-source proxy on a public VM is like building a makeshift wooden tollbooth with an unlocked cash box—as Wiz's September 2026 **LiteLLM** disclosure (`CVE-2026-59822`, `CVE-2026-59821`, `CVE-2026-35029`, 9.6% public instances exposed) proved. **Google Cloud Apigee AI Gateway** gives every cloud one managed customs gate—backed by Cloud Armor, Model Armor, token quotas, opt-in semantic caching, and unified Cloud Logging—while AWS VPC egress rules block direct calls to `api.anthropic.com` so workloads cannot bypass Apigee.
+Running an unhardened DIY open-source proxy on a public VM is like building a makeshift wooden tollbooth with an unlocked cash box—as Wiz's September 2026 **LiteLLM** disclosure (`CVE-2026-59822`, `CVE-2026-59821`, `CVE-2026-35029`, 9.6% public instances exposed) proved. **Google Cloud Apigee AI Gateway** gives every cloud and direct API caller one managed customs gate—backed by Cloud Armor, Model Armor, token quotas, opt-in semantic caching, and unified Cloud Logging—while egress rules block direct calls to `api.anthropic.com` and `api.openai.com` so workloads cannot bypass Apigee.
 
-![Multi-Cloud AI Governance with Google Cloud Apigee AI Gateway](diagrams/07_apigee_multicloud_ai_gateway.png)
+![Multi-Cloud & Direct-API AI Governance with Google Cloud Apigee AI Gateway](diagrams/07_apigee_multicloud_ai_gateway.png)
 
-*Figure 7. Multi-cloud AI governance via Apigee AI Gateway: AWS, Azure, and GCP workloads share one hardened security/FinOps control plane while egress rules block direct model bypasses.*
+*Figure 7. Governing direct Anthropic/OpenAI API calls alongside AWS, Azure, and Vertex AI workloads via one hardened Google Cloud Apigee AI Gateway.*
 
 *(Optional module: disabled by default via `var.enable_apigee_ai_gateway = false`. Model Armor and Semantic Caching require an Apigee **Comprehensive** environment.)*
 
