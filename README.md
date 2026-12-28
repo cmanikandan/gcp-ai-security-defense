@@ -9,6 +9,7 @@
 [![Gemini](https://img.shields.io/badge/Gemini-Helium_%7C_Hydrogen_%7C_Neon_%7C_Carbon-4285F4.svg)](https://docs.cloud.google.com/gemini/platform/models/guides/gemini-helium)
 [![Apigee AI Gateway](https://img.shields.io/badge/Apigee_AI_Gateway-Multi--Cloud_Claude_5.5-0F9D58.svg)](https://docs.cloud.google.com/apigee/docs/api-platform/get-started/ai-capabilities)
 [![Local Evals](https://img.shields.io/badge/Local_Evals-27_Cases_%7C_%240_No_Cloud_Needed-34A853.svg)](#quick-start-0-local-simulator-27-case-red-team-evals--unit-tests)
+[![Medium Blog](https://img.shields.io/badge/Read_on_Medium-Published_Guide-000000.svg?logo=medium)](https://cmani.medium.com/how-to-stop-llmjacking-prompt-injection-and-1-000x-ai-billing-spikes-on-google-cloud-f9be9065ad8f)
 
 ---
 
@@ -250,5 +251,6 @@ Always refer to authoritative Google Cloud documentation for current model IDs, 
 
 ## Optional Narrative Guide & License
 
-- **Optional companion articles:** GitHub Markdown edition ([BLOG_POST.md](BLOG_POST.md)) · Medium-ready edition ([BLOG_POST_MEDIUM.md](BLOG_POST_MEDIUM.md)).
+- **Published Medium article:** [How to Stop LLMjacking, Prompt Injection, and 1,000x AI Billing Spikes on Google Cloud](https://cmani.medium.com/how-to-stop-llmjacking-prompt-injection-and-1-000x-ai-billing-spikes-on-google-cloud-f9be9065ad8f)
+- **Repo copies:** GitHub Markdown ([BLOG_POST.md](BLOG_POST.md)) · Medium Markdown ([BLOG_POST_MEDIUM.md](BLOG_POST_MEDIUM.md)) · One-Click Medium HTML ([BLOG_POST_MEDIUM.html](BLOG_POST_MEDIUM.html)).
 - **License:** This unofficial personal reference project is licensed under the [Apache 2.0 License](LICENSE).
