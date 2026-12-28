@@ -6,8 +6,9 @@
         bursts per tenant before requests consume Anthropic Claude tokens.
         Returns HTTP 429 Too Many Requests when exceeded.
     -->
-    <UserPromptSource>{jsonPath('$.messages[-1].content',request.content,true)}</UserPromptSource>
-    <Identifier ref="request.header.x-tenant-id"/>
+    <UserPromptSource>{jsonPath('$.messages[*]',request.content,true)}</UserPromptSource>
+    <!-- Bind rate limiting to the cryptographically verified JWT subject, never a spoofable client header -->
+    <Identifier ref="jwt.VJ-VerifyAwsOidcJwt.claim.sub"/>
     <Rate>20000pm</Rate>
     <UseEffectiveCount>true</UseEffectiveCount>
 </PromptTokenLimit>

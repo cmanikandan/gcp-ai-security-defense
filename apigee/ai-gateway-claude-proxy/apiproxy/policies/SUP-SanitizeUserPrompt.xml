@@ -12,5 +12,6 @@
     <ModelArmor>
         <TemplateName>{modelArmorTemplate}</TemplateName>
     </ModelArmor>
-    <UserPromptSource>{jsonPath('$.messages[-1].content',request.content,true)}</UserPromptSource>
+    <!-- Inspect the entire messages array (not just messages[-1]) to block multi-turn injection bypasses -->
+    <UserPromptSource>{jsonPath('$.messages[*]',request.content,true)}</UserPromptSource>
 </SanitizeUserPrompt>

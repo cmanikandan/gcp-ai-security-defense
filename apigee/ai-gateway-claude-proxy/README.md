@@ -6,14 +6,14 @@ This Apigee API Proxy bundle (`apiproxy/`) governs Anthropic Claude inference tr
 
 1. **`VJ-VerifyAwsOidcJwt`** — Validates a short-lived OIDC/federated Bearer JWT from the AWS workload (zero static API keys in AWS app code).
 2. **`KVM-GetAiGatewayConfig`** — Loads the Model Armor template path, Vertex AI Semantic Cache endpoints, and upstream auth token from the encrypted Apigee environment KVM (`ai-gateway-config`).
-3. **`EV-ExtractClaudeRequest`** — Extracts Anthropic Messages API fields (`$.model`, `$.messages[-1].content`) and FinOps telemetry headers (`X-Tenant-Id`, `X-App-Id`, `X-Cost-Center`, `X-Request-Id`).
-4. **`PTL-PromptTokenLimit`** — Enforces per-tenant prompt token burst limits (`20,000 tokens/min`) to stop prompt-stuffing spikes (HTTP `429`).
-5. **`SUP-SanitizeUserPrompt` + `RF-ModelArmorBlocked`** — Screens the user prompt with **Google Cloud Model Armor** *before* calling Claude; blocks prompt injection, jailbreaks, PII/SDP, and malicious URIs with HTTP `403` and `MA-Client-Correlation-Id`.
-6. **`LTQ-EnforceTokenQuota`** — Enforces a shared per-tenant daily LLM token quota (`500,000 tokens/day`) to prevent Denial-of-Wallet attacks (HTTP `429`).
+3. **`EV-ExtractClaudeRequest` + `RF-ModelNotAllowed`** — Extracts Anthropic Messages API fields (`$.model`, `$.messages[-1].content`) and FinOps telemetry headers, and enforces an explicit Claude model allowlist (`claude-sonnet-5-5` / `claude-haiku-5-5`) so attackers cannot pivot to unapproved frontier tiers.
+4. **`PTL-PromptTokenLimit`** — Enforces prompt token burst limits (`20,000 tokens/min`) keyed to the **cryptographically verified JWT subject** (`jwt.VJ-VerifyAwsOidcJwt.claim.sub`, never a spoofable client header) across `$.messages[*]` (HTTP `429`).
+5. **`SUP-SanitizeUserPrompt` + `RF-ModelArmorBlocked`** — Screens the entire `$.messages[*]` array with **Google Cloud Model Armor** *before* calling Claude; **fails closed** (HTTP `403`) on any filter match *or* Model Armor error, emitting a tamper-proof `gateway_message_id`.
+6. **`LTQ-EnforceTokenQuota`** — Enforces a shared daily LLM token quota (`500,000 tokens/day`) bound to the verified JWT subject to prevent Denial-of-Wallet attacks (HTTP `429`).
 7. **`SCL-SemanticCacheLookup`** — Opt-in Vertex AI Semantic Cache lookup (runs only when `X-Cache-Eligible: true` so personalized or PII responses are never shared across tenants).
-8. **`AM-PrepareClaudeUpstream` → TargetServer `aws-bedrock-claude`** — Strips internal caller JWT/telemetry headers, sets `anthropic-version: 2026-10-21`, and forwards dynamic `$.model` requests (default `claude-sonnet-5-5` / Bedrock inference profile `us.anthropic.claude-sonnet-5-5`) cleanly to Amazon Bedrock Mantle (`bedrock-mantle.<region>.api.aws/anthropic/v1/messages`) or Anthropic Messages API (`api.anthropic.com/v1/messages`).
-9. **`SMR-SanitizeModelResponse` + `RF-ModelArmorBlocked`** — Screens Claude's response with **Model Armor** before returning it to AWS.
-10. **`LTQ-CountTokenUsage`** — Tallies Anthropic's `$.usage.output_tokens` into the shared per-tenant daily counter.
+8. **`AM-PrepareClaudeUpstream` → TargetServer `aws-bedrock-claude`** — Strips internal caller JWT/telemetry headers, sets `anthropic-version: 2026-10-21`, and forwards approved `$.model` requests cleanly to Amazon Bedrock Mantle (`bedrock-mantle.<region>.api.aws/anthropic/v1/messages`) or Anthropic Messages API (`api.anthropic.com/v1/messages`).
+9. **`SMR-SanitizeModelResponse` + `RF-ModelArmorBlocked`** — Screens Claude's response with **Model Armor** (failing closed on error or match) before returning it to AWS.
+10. **`LTQ-CountTokenUsage`** — Tallies Anthropic's `$.usage.output_tokens` into the shared verified-JWT daily counter.
 11. **`SCP-SemanticCachePopulate`** — Indexes clean, cache-eligible responses in Vertex AI Vector Search (`TTLInSeconds=3600`).
 12. **`ML-CloudLoggingAudit` (`PostClientFlow`)** — Emits structured metadata, token counts, and Model Armor verdicts (never raw PII) to **Google Cloud Logging**.
 

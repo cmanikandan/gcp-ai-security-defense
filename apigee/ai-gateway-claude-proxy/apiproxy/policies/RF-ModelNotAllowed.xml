@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<RaiseFault async="false" continueOnError="false" enabled="true" name="RF-ModelNotAllowed">
+    <DisplayName>RF-ModelNotAllowed</DisplayName>
+    <!--
+        Blocks unapproved external models (e.g., expensive frontier tiers such as
+        claude-fable-5-2) at the Apigee gateway before requests reach AWS Bedrock
+        or Anthropic API.
+    -->
+    <IgnoreUnresolvedVariables>true</IgnoreUnresolvedVariables>
+    <FaultResponse>
+        <Set>
+            <Headers>
+                <Header name="X-AI-Gateway-Action">MODEL_NOT_ALLOWED</Header>
+            </Headers>
+            <Payload contentType="application/json">{
+  "error": {
+    "code": "MODEL_NOT_ALLOWED",
+    "message": "Requested model is not on the Apigee AI Gateway allowlist.",
+    "gateway_message_id": "{messageid}"
+  }
+}</Payload>
+            <StatusCode>403</StatusCode>
+            <ReasonPhrase>Forbidden</ReasonPhrase>
+        </Set>
+    </FaultResponse>
+</RaiseFault>

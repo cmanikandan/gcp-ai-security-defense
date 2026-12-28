@@ -30,9 +30,9 @@ Between mid-2025 and late 2026, real-world breaches hit every link in the AI sta
 
 | Late-2026 Threat | Real-World Incident | What Stopped / Stops It |
 | :--- | :--- | :--- |
-| **LLMjacking & "LLM Mixers"** | [GTIG Nov 2026 Tracker](https://cloud.google.com/blog/topics/threat-intelligence/agentic-threat-activity-crosses-a-significant-threshold): **376% surge** in AI credential theft; **Bizarre Bazaar** hit $100K+/day victim bills. | **Layers 1–3:** Ban static keys, keyless WIF, `vertexai.allowedModels`, VPC-SC |
+| **LLMjacking & "LLM Mixers"** | [GTIG Nov 2026 Tracker](https://cloud.google.com/blog/topics/threat-intelligence/agentic-threat-activity-crosses-a-significant-threshold): **376% surge** in AI credential theft; **Bizarre Bazaar** ($100K+/day bills) & *Fireworks AI* R&D token theft. | **Layers 1–3:** Ban static keys, keyless WIF, `vertexai.allowedModels`, VPC-SC |
 | **Dormant & Departed-Employee Keys** | Old POC Service Account / API keys **never expire** when HR disables an employee's login; months later, a dormant key wakes up and drains AI quota. | **Layers 1, 3 & 5:** `iam.serviceAccountKeyExpiryHours`, Activity Analyzer purge, VPC-SC, SCC *Dormant SA Action* |
-| **MCP Supply-Chain Rug Pulls** | **`postmark-mcp`** (v1.0.16 silently BCC'd emails), Cursor **`MCPoison`** (`CVE-2025-54136`), **`mcp-remote`** (`CVE-2025-6514`). | **Shift-Left + Layer 4:** CodeMender PR checks, `GOOGLE_MCP_SERVER` Model Armor Floor, Apigee MCP |
+| **MCP Breaches & Supply-Chain Rug Pulls** | **PostHog Cloud MCP** (`PSA-2026-00003`, Dec 2026: 329 AI keys stolen from plaintext prompts/traces), **`postmark-mcp`**, Cursor **`MCPoison`** (`CVE-2025-54136`), **`mcp-remote`** (`CVE-2025-6514`). | **Shift-Left + Layer 4:** CodeMender PR checks, `GOOGLE_MCP_SERVER` Model Armor Floor, DLP key redaction, `store=False` |
 | **Zero-Click Agent & Memory Hijack** | M365 Copilot **`EchoLeak`** (`CVE-2025-32711`), GitHub Copilot RCE (`CVE-2025-53773`), ServiceNow **`PromptJack`** (`CVE-2026-18883` cross-case memory poisoning). | **Layer 4:** Model Armor Floor Settings, `store=False`, deterministic tool checks |
 | **Unhardened DIY AI Proxies** | Wiz *"Off Guard: Breaking LiteLLM"* (`CVE-2026-59822` CISA KEV / `59821` / `35029`); 9.6% of public proxies used default key `sk-1234` or no auth, enabling AWS IMDSv2 IAM theft. | **Step 7 (Optional):** Managed **Apigee AI Gateway** (zero DIY proxy RCE) |
 | **AI Browser Hijacking** | **`CometJacking`** & **`HashJack`**: prompt injections hidden in URL fragments (`#...`) slipped past traditional WAFs. | **Layer 4 + Step 7:** Model Armor prompt/URL inspection + tenant-isolated caching |
@@ -262,8 +262,8 @@ Under Google Cloud's [Shared Responsibility](https://docs.cloud.google.com/archi
 @functions_framework.cloud_event
 def handle_billing_alert(cloud_event):
     payload = json.loads(base64.b64decode(cloud_event.data["message"]["data"]))
-    if ENVIRONMENT.lower() == "production" or float(payload["costAmount"]) < float(payload["budgetAmount"]):
-        return  # Never auto-disable production!
+    if ALLOWED_KILLSWITCH_ENV not in {"sandbox", "dev"} or float(payload["costAmount"]) < float(payload["budgetAmount"]):
+        return  # Fail-safe allowlist: never auto-disable production!
     service_usage_v1.ServiceUsageClient().disable_service(
         request=service_usage_v1.DisableServiceRequest(name=VERTEX_SERVICE)
     ).result(timeout=120)
@@ -302,32 +302,32 @@ Running an unhardened DIY open-source proxy on a public VM is like building a ma
 
 | Gateway Stage | Official Apigee Policies (`apigee/ai-gateway-claude-proxy/`) | What It Enforces |
 | :--- | :--- | :--- |
-| **1. Keyless Auth** | `VerifyJWT` (`VJ-VerifyAwsOidcJwt`) + `KeyValueMapOperations` | Validates short-lived AWS OIDC JWTs; loads encrypted upstream secrets from KVM (zero static keys in AWS code). |
-| **2. Token Burst & Budget** | `PromptTokenLimit` + paired `LLMTokenQuota` (`EnforceOnly` / `CountOnly`) | Blocks prompt-stuffing spikes (`20000pm`) and enforces shared daily tenant caps (`500000/day`, reading `$.usage.output_tokens`) with HTTP `429`. |
-| **3. Prompt & Output Shield** | `SanitizeUserPrompt` + `SanitizeModelResponse` (`RF-ModelArmorBlocked`) | Runs Model Armor on `$.messages[-1].content` and `$.content[0].text` (add `<ContinuousScan>` for SSE streaming) before tokens or PII leak. |
+| **1. Keyless Auth & Allowlist** | `VerifyJWT` (`VJ-VerifyAwsOidcJwt`), `KVM`, `RF-ModelNotAllowed` | Validates short-lived AWS OIDC JWTs, loads encrypted upstream secrets from KVM, and rejects unapproved frontier Claude models. |
+| **2. Tamper-Proof Token Caps** | `PromptTokenLimit` + paired `LLMTokenQuota` (`EnforceOnly` / `CountOnly`) | Binds burst (`20000pm`) and daily caps (`500000/day`) to the **verified JWT subject** (`jwt.VJ-VerifyAwsOidcJwt.claim.sub`, never a spoofable header) with HTTP `429`. |
+| **3. Fail-Closed Prompt/Output Shield** | `SanitizeUserPrompt` + `SanitizeModelResponse` (`RF-ModelArmorBlocked`) | Runs Model Armor across the **full `$.messages[*]` array** (stopping multi-turn bypasses) and responses; fails closed (`403`) on any filter match or scanner error. |
 | **4. Cache, Routing & Failover** | `SemanticCacheLookup`/`Populate`, `AssignMessage`, `DefaultFaultRule` | Optional Vertex AI Vector Search caching (`>= 0.95`); injects `anthropic-version: 2026-10-21` to Bedrock/Anthropic with automatic failover to **Vertex AI `gemini-helium`**. |
-| **5. Audit & MCP Governance** | `MessageLogging` (`PostClientFlow`) + **Apigee MCP** & **API Hub** | Logs token/FinOps metadata (never raw PII) to Cloud Logging; adds native MCP (`2026-07-28` / `2025-11-25`) governance via `OAuthV2` & `ParsePayload` synced to Agent Registry. |
+| **5. Audit & MCP Governance** | `MessageLogging` (`PostClientFlow`) + **Apigee MCP** & **API Hub** | Logs token/FinOps metadata to Cloud Logging; tracks Model Armor & Semantic Cache metrics in Apigee API Hub's AI dashboard (Dec 2026); governs MCP traffic natively. |
 
 > [!WARNING]
 > **Never cache PII across tenants:** Enable `SemanticCacheLookup`/`Populate` *only* on explicitly non-personalized routes (`X-Cache-Eligible: true`, defaulting to `False` in Python) and scope `<CacheKey>` by tenant and model so User B never receives User A's data.
 
-**Key Apigee XML policies** (Model Armor input scan + request-side `LLMTokenQuota`):
+**Key Apigee XML policies** (full-conversation Model Armor input scan + JWT-bound `LLMTokenQuota`):
 
 ```xml
-<!-- Key snippet — full 13-policy bundle: apigee/ai-gateway-claude-proxy/apiproxy/policies/ -->
+<!-- Key snippet — full 14-policy bundle: apigee/ai-gateway-claude-proxy/apiproxy/policies/ -->
 <SanitizeUserPrompt name="SUP-SanitizeUserPrompt" continueOnError="true">
     <ModelArmor><TemplateName>{modelArmorTemplate}</TemplateName></ModelArmor>
-    <UserPromptSource>{jsonPath('$.messages[-1].content',request.content,true)}</UserPromptSource>
+    <UserPromptSource>{jsonPath('$.messages[*]',request.content,true)}</UserPromptSource>
 </SanitizeUserPrompt>
 
 <LLMTokenQuota name="LTQ-EnforceTokenQuota" type="calendar">
     <Allow count="500000"/><Interval>1</Interval><TimeUnit>day</TimeUnit>
-    <Identifier ref="request.header.x-tenant-id"/>
+    <Identifier ref="jwt.VJ-VerifyAwsOidcJwt.claim.sub"/>
     <EnforceOnly>true</EnforceOnly><SharedName>claude-tenant-token-quota</SharedName>
 </LLMTokenQuota>
 ```
 
-**Keyless AWS Lambda/ECS client** (`app/aws_claude_via_apigee.py`, rejects static keys with `StaticCredentialForbiddenError`, handles `403` Model Armor & `429` Quota):
+**Keyless AWS Lambda/ECS client** (`app/aws_claude_via_apigee.py`, rejects static keys & non-JWT strings with `StaticCredentialForbiddenError`, handles `403` Model Armor & `429` Quota):
 
 ```python
 # Key snippet — run locally for $0 via `python3 app/aws_claude_via_apigee.py --dry-run`
@@ -374,7 +374,7 @@ git clone https://github.com/cmanikandan/gcp-ai-security-defense.git && cd gcp-a
 python3 scripts/simulate_ai_attacks.py          # 13 threats + 2 benign controls ($0)
 python3 app/aws_claude_via_apigee.py --dry-run  # AWS -> Apigee -> Claude 5.5 offline dry-run ($0)
 python3 tests/eval_security_suite.py            # 27-case evals: 21/21 stopped (100%), 0/6 FP (0%)
-pytest -v                                       # 18 unit tests (Model Armor, dormant keys, Apigee XML, breaker)
+pytest -v                                       # 19 unit & red-team regression tests
 ```
 
 * **Audit any live GCP project (read-only, $0):** Run `./scripts/audit_ai_security.sh <PROJECT_ID>` in Cloud Shell to run all 7 checks—flagging static SA keys, default SA `roles/editor`, unrestricted API keys, missing `vertexai.allowedModels`, disabled dual-API audit logs, missing Model Armor floors (`aiPlatformFloorSetting` + `googleMcpServerFloorSetting`), and dormant/departed-employee keys via Policy Intelligence Activity Analyzer.

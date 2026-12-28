@@ -17,8 +17,7 @@
   "error": {
     "code": "MODEL_ARMOR_BLOCKED",
     "message": "Request or response blocked by Google Cloud Model Armor policy via Apigee AI Gateway.",
-    "correlation_id": "{request.header.MA-Client-Correlation-Id}",
-    "request_id": "{request.header.X-Request-Id}",
+    "gateway_message_id": "{messageid}",
     "filters": {
       "prompt_pi_and_jailbreak": "{SanitizeUserPrompt.SUP-SanitizeUserPrompt.piAndJailbreakFilterResult.matchState}",
       "prompt_sdp": "{SanitizeUserPrompt.SUP-SanitizeUserPrompt.sdpFilterResult.inspectResult.matchState}",

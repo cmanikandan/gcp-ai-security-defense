@@ -17,7 +17,10 @@ import functions_framework
 from google.cloud import service_usage_v1
 
 TARGET_PROJECT_ID = os.environ["SANDBOX_PROJECT_ID"]
-ALLOWED_KILLSWITCH_ENV = os.environ.get("ENVIRONMENT", "sandbox")
+# Fail-safe default: treat unspecified or unrecognized environments as production
+# (alert-only) so a typo like ENVIRONMENT=prod can NEVER disable live AI traffic.
+ALLOWED_KILLSWITCH_ENV = os.environ.get("ENVIRONMENT", "production").strip().lower()
+SANDBOX_KILLSWITCH_ENVS = frozenset({"sandbox", "dev"})
 VERTEX_SERVICE = f"projects/{TARGET_PROJECT_ID}/services/aiplatform.googleapis.com"
 
 
@@ -35,9 +38,12 @@ def handle_billing_alert(cloud_event):
         f"Spend=${cost_amount:.2f} / Cap=${budget_amount:.2f}"
     )
 
-    # Safety check: never auto-disable a production project
-    if ALLOWED_KILLSWITCH_ENV.lower() == "production":
-        print("[CircuitBreaker] Production mode: alert only, skipping API disable.")
+    # Fail-safe allowlist: ONLY auto-disable APIs in explicit sandbox/dev projects
+    if ALLOWED_KILLSWITCH_ENV not in SANDBOX_KILLSWITCH_ENVS:
+        print(
+            f"[CircuitBreaker] Safe mode (ENVIRONMENT={ALLOWED_KILLSWITCH_ENV!r}): "
+            "alert only, skipping API disable."
+        )
         return
 
     if cost_amount < budget_amount:

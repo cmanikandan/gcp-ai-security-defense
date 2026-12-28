@@ -10,7 +10,8 @@
     <Allow count="500000"/>
     <Interval>1</Interval>
     <TimeUnit>day</TimeUnit>
-    <Identifier ref="request.header.x-tenant-id"/>
+    <!-- Verified JWT subject prevents callers from bypassing quota by rotating X-Tenant-Id -->
+    <Identifier ref="jwt.VJ-VerifyAwsOidcJwt.claim.sub"/>
     <Distributed>true</Distributed>
     <Synchronous>true</Synchronous>
     <StartTime>2026-01-01 00:00:00</StartTime>

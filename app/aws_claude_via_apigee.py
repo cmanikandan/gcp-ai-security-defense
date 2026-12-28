@@ -190,13 +190,19 @@ def _validate_no_static_keys(
             "Remove static keys and authenticate with short-lived AWS OIDC / IAM federation."
         )
 
-    lowered = token.strip().lower()
+    cleaned = token.strip()
+    lowered = cleaned.lower()
     if not lowered:
         raise StaticCredentialForbiddenError("Bearer token is empty.")
-    if lowered.startswith(("sk-ant-", "aiza", "akia")):
+    if lowered.startswith(("sk-ant-", "sk-", "aiza", "akia", "asia")):
         raise StaticCredentialForbiddenError(
             "Static provider key detected in Authorization token. "
             "Use a short-lived AWS OIDC/STS-exchanged JWT instead."
+        )
+    if len(cleaned.split(".")) != 3:
+        raise StaticCredentialForbiddenError(
+            "Bearer token is not a 3-segment OIDC JWT (header.payload.signature). "
+            "Static opaque API keys are forbidden."
         )
 
 

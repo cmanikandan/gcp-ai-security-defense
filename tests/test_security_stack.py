@@ -402,9 +402,26 @@ def test_aws_claude_via_apigee_forbids_static_keys_and_plain_http(monkeypatch):
     with pytest.raises(claude_gw.StaticCredentialForbiddenError):
         client_env_key.ask_claude("Hello", telemetry=telemetry)
 
-    # 3. Non-HTTPS Apigee URL -> rejected
+    # 3. Opaque non-JWT bearer string -> forbidden
+    client_opaque = claude_gw.AwsClaudeApigeeClient(
+        token_provider=lambda: "opaque-static-secret-not-a-jwt",
+        transport=claude_gw.make_dry_run_transport(),
+    )
+    with pytest.raises(claude_gw.StaticCredentialForbiddenError):
+        client_opaque.ask_claude("Hello", telemetry=telemetry)
+
+    # 4. Non-HTTPS Apigee URL -> rejected
     with pytest.raises(ValueError):
         claude_gw.AwsClaudeApigeeClient(apigee_gateway_url="http://insecure.example.com/v1/ai/claude/messages")
+
+
+def test_circuit_breaker_fail_safe_ignores_prod_typo_and_unknown_env():
+    mod, mock_client, saved = _load_circuit_breaker_with_mocks(env="prod")
+    try:
+        mod.handle_billing_alert(_make_cloud_event(cost=10_000.0, budget=500.0))
+        mock_client.disable_service.assert_not_called()
+    finally:
+        _restore_modules(saved)
 
 
 def test_aws_claude_via_apigee_dry_run_cli_exits_cleanly():
@@ -425,7 +442,7 @@ def test_apigee_ai_gateway_proxy_xml_policies_are_valid():
     assert proxy_root.is_dir(), "Missing apigee/ai-gateway-claude-proxy/apiproxy directory"
 
     xml_files = sorted(proxy_root.rglob("*.xml"))
-    assert len(xml_files) >= 15, f"Expected full Apigee proxy bundle XMLs, found {len(xml_files)}"
+    assert len(xml_files) >= 16, f"Expected full Apigee proxy bundle XMLs, found {len(xml_files)}"
 
     parsed_tags = set()
     for xml_file in xml_files:
@@ -456,12 +473,25 @@ def test_apigee_ai_gateway_proxy_xml_policies_are_valid():
     # Verify every <Policy> listed in APIProxy manifest exists with a matching name attribute
     manifest = ET.parse(proxy_root / "ai-gateway-claude-proxy.xml").getroot()
     declared_policies = [el.text.strip() for el in manifest.findall("./Policies/Policy") if el.text]
-    assert len(declared_policies) == 13
+    assert len(declared_policies) == 14
     for policy_name in declared_policies:
         policy_path = proxy_root / "policies" / f"{policy_name}.xml"
         assert policy_path.exists(), f"Declared policy missing file: {policy_path}"
         policy_root = ET.parse(policy_path).getroot()
         assert policy_root.attrib.get("name") == policy_name
+
+    # Red-team hardening assertions: fail-closed Model Armor, JWT-bound quotas, full messages[*] scan
+    proxy_xml = (proxy_root / "proxies" / "default.xml").read_text(encoding="utf-8")
+    assert "SanitizeUserPrompt.SUP-SanitizeUserPrompt.failed = true" in proxy_xml
+    assert "SanitizeModelResponse.SMR-SanitizeModelResponse.failed = true" in proxy_xml
+    assert "RF-ModelNotAllowed" in proxy_xml
+
+    for quota_policy in ("PTL-PromptTokenLimit.xml", "LTQ-EnforceTokenQuota.xml", "LTQ-CountTokenUsage.xml"):
+        txt = (proxy_root / "policies" / quota_policy).read_text(encoding="utf-8")
+        assert 'ref="jwt.VJ-VerifyAwsOidcJwt.claim.sub"' in txt, f"{quota_policy} must bind Identifier to verified JWT sub"
+
+    sup_txt = (proxy_root / "policies" / "SUP-SanitizeUserPrompt.xml").read_text(encoding="utf-8")
+    assert "$.messages[*]" in sup_txt, "SUP-SanitizeUserPrompt must scan all messages to stop multi-turn bypasses"
 
 
 @pytest.mark.parametrize("script_name", ["audit_ai_security.sh", "forensic_triage.sh", "uninstall_gcp.sh"])

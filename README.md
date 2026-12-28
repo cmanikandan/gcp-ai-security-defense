@@ -20,7 +20,7 @@ You do **not** need to read any external article to use this repo. Inside you wi
 
 - **Ready-to-adapt Terraform (`terraform/`):** Organization Policies, keyless Workload Identity Federation, VPC Service Controls (dry-run by default), Model Armor Floor Settings (`AI_PLATFORM` + `GOOGLE_MCP_SERVER`), dual-API Data Access Audit Logs, per-credential spike alerts, budget Pub/Sub wiring, and an optional Apigee AI Gateway module.
 - **Hardened Application Clients (`app/`):** A keyless **Gemini Helium** client (`google-genai >= 3.8.0` Interactions API `v1`, `store=False` + Model Armor), a keyless **AWS Lambda/ECS → Apigee AI Gateway → Anthropic Claude 5.5** client, and a **sandbox billing circuit breaker** Cloud Run function.
-- **Apigee AI Gateway Proxy Bundle (`apigee/`):** A complete 13-policy Apigee XML bundle enforcing OIDC JWT verification, prompt/daily token quotas, Model Armor prompt & response scanning, opt-in tenant-isolated semantic caching, and Cloud Logging.
+- **Apigee AI Gateway Proxy Bundle (`apigee/`):** A complete 14-policy Apigee XML bundle enforcing OIDC JWT verification, model allowlisting, JWT-bound prompt/daily token quotas, fail-closed Model Armor full-conversation scanning, opt-in tenant-isolated semantic caching, and Cloud Logging.
 - **Shift-Left PR Security Workflow (`.github/workflows/`):** Keyless GitHub Actions integration for **Google Cloud CodeMender** (`Find → Verify → Fix`) plus automated CI tests.
 - **`$0` Local Simulator, 27-Case Red-Team Evals & Read-Only GCP Audit/Forensics (`scripts/`, `tests/`):** Replay 13 attacks locally for `$0`, score your guardrails across 27 test cases, audit any live GCP project read-only (7 checks including dormant keys), or triage an active key leak in minutes.
 
@@ -117,14 +117,14 @@ python3 app/aws_claude_via_apigee.py --dry-run
 # 3. Run the 27-case Red-Team AI Security Eval Scorecard ($0)
 python3 tests/eval_security_suite.py
 
-# 4. Run the full automated pytest unit test suite (18 tests; validates Apigee XML & SDK flows)
+# 4. Run the full automated pytest unit & red-team regression test suite (19 tests)
 pytest -v
 ```
 
 **Expected local results:**
 - `simulate_ai_attacks.py`: **13/13 threats stopped** | Legitimate traffic (Vertex AI `gemini-helium` + AWS→Apigee `claude-sonnet-5-5`): **100% online**
 - `eval_security_suite.py`: **21/21 (100.0%) attacks stopped** | **0/6 (0.0%) benign false positives** | **PASS**
-- `pytest -v`: **18/18 passed** (no cloud credentials needed)
+- `pytest -v`: **19/19 passed** (no cloud credentials needed)
 
 ---
 
@@ -201,13 +201,14 @@ Most preventative guardrails in Google Cloud are **$0**. Below are rough US list
 ```text
 .
 ├── README.md                                     # Standalone technical guide & quickstart (you are here)
-├── BLOG_POST.md                                  # Companion narrative walkthrough
+├── BLOG_POST.md                                  # Companion GitHub-Markdown narrative walkthrough
+├── BLOG_POST_MEDIUM.md                           # Medium-ready copy-paste edition (CXO + Developer tuned, zero broken tables)
 ├── .github/workflows/
 │   ├── ci-tests.yml                              # Automated CI: simulator, evals, pytest & terraform validate
-│   └── codemender-pr-guard.yml                   # Shift-Left: CodeMender PR diff scan, verify & autofix via WIF
+│   └── codemender-pr-guard.yml                   # Shift-Left: CodeMender PR diff scan, verify & autofix via WIF (fork-guarded)
 ├── apigee/ai-gateway-claude-proxy/               # Multi-Cloud Apigee AI Gateway proxy bundle (AWS -> Claude 5.5)
 │   ├── README.md                                 # Proxy flow, KVM setup & apigeecli deployment steps
-│   └── apiproxy/                                 # ProxyEndpoint, TargetEndpoint & 13 official Apigee XML policies
+│   └── apiproxy/                                 # ProxyEndpoint, TargetEndpoint & 14 hardened Apigee XML policies
 ├── terraform/
 │   ├── versions.tf                               # Terraform >= 1.10.0 & hashicorp/google ~> 8.12.0
 │   ├── variables.tf / terraform.tfvars.example   # Input variables & sample tfvars (Apigee off by default)
@@ -219,7 +220,7 @@ Most preventative guardrails in Google Cloud are **$0**. Below are rough US list
 ├── app/
 │   ├── secure_gemini_client.py                   # Keyless Gemini Helium (google-genai >= 3.8.0, store=False) + Model Armor
 │   ├── aws_claude_via_apigee.py                  # Keyless AWS Lambda/ECS -> Apigee -> Claude 5.5 client (--dry-run)
-│   └── billing_circuit_breaker.py                # Cloud Run function: auto-disables sandbox Vertex AI at 100% budget
+│   └── billing_circuit_breaker.py                # Cloud Run function: fail-safe sandbox-only Vertex AI kill switch
 ├── scripts/
 │   ├── simulate_ai_attacks.py                    # $0 local simulator (13 threats + 2 benign controls)
 │   ├── audit_ai_security.sh                      # $0 read-only 7-point GCP AI security posture audit (incl. dormant keys)
@@ -227,7 +228,7 @@ Most preventative guardrails in Google Cloud are **$0**. Below are rough US list
 │   └── uninstall_gcp.sh                          # Safe sandbox teardown (--dry-run default, preserves org defaults)
 ├── tests/
 │   ├── eval_security_suite.py                    # 27-case Red-Team AI Security Eval Scorecard (100% block / 0% FP)
-│   └── test_security_stack.py                    # 18 automated pytest unit tests (mocks cloud SDKs & parses Apigee XML)
+│   └── test_security_stack.py                    # 19 automated pytest unit & red-team regression tests
 └── diagrams/                                     # 7 high-DPI Google Cloud Architecture Center diagrams + generator
 ```
 
@@ -249,5 +250,5 @@ Always refer to authoritative Google Cloud documentation for current model IDs, 
 
 ## Optional Narrative Guide & License
 
-- **Optional companion article:** If you want a step-by-step narrative walkthrough with code snippets, see [BLOG_POST.md](BLOG_POST.md).
+- **Optional companion articles:** GitHub Markdown edition ([BLOG_POST.md](BLOG_POST.md)) · Medium-ready edition ([BLOG_POST_MEDIUM.md](BLOG_POST_MEDIUM.md)).
 - **License:** This unofficial personal reference project is licensed under the [Apache 2.0 License](LICENSE).

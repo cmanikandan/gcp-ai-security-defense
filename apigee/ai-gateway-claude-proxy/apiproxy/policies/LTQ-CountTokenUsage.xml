@@ -10,7 +10,8 @@
     <Allow count="500000"/>
     <Interval>1</Interval>
     <TimeUnit>day</TimeUnit>
-    <Identifier ref="telemetry.tenant_id"/>
+    <!-- Must match LTQ-EnforceTokenQuota verified JWT subject identifier -->
+    <Identifier ref="jwt.VJ-VerifyAwsOidcJwt.claim.sub"/>
     <Distributed>true</Distributed>
     <Synchronous>true</Synchronous>
     <StartTime>2026-01-01 00:00:00</StartTime>

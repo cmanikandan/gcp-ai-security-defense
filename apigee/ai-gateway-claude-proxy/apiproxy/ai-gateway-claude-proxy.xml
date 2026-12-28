@@ -18,6 +18,7 @@
         <Policy>VJ-VerifyAwsOidcJwt</Policy>
         <Policy>KVM-GetAiGatewayConfig</Policy>
         <Policy>EV-ExtractClaudeRequest</Policy>
+        <Policy>RF-ModelNotAllowed</Policy>
         <Policy>PTL-PromptTokenLimit</Policy>
         <Policy>SUP-SanitizeUserPrompt</Policy>
         <Policy>RF-ModelArmorBlocked</Policy>
